@@ -1,6 +1,6 @@
 # PLAN — ai-workstation
 
-Status: **awaiting human approval (M0 CHECKPOINT).**
+Status: see `PROGRESS.md` for the current state (source of truth).
 This file is the master plan. Read with `PROGRESS.md` (current state) and
 `DECISIONS.md` (choices made). If context resets, read those three first.
 

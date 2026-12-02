@@ -27,8 +27,13 @@ _STUBS = {
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
     if args.verify_local:
-        print("uwu doctor --verify-local: not yet implemented (M2).")
-        return 0
+        # Nonzero until M2: a verify command must never report success it did not
+        # achieve (a caller could treat exit 0 as "local guarantee holds").
+        print(
+            "uwu doctor --verify-local: error: not yet implemented (M2).",
+            file=sys.stderr,
+        )
+        return 2
     report = collect()
     rec = recommend(report)
     if args.json:

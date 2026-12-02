@@ -9,7 +9,7 @@ that lets one person run, on consumer hardware and with free tools only:
 - browser and GUI automation that records evidence,
 - and technical reports built from that evidence.
 
-> Status: **v0.1.0-dev (M0 bootstrap).** Not yet usable. See `PLAN.md`.
+> Status: **v0.1.0-dev (M1).** Not yet usable. See `PLAN.md` and `PROGRESS.md`.
 
 ## Why
 Agent projects die (Roo Code was archived 15 May 2026). Orion keeps five

@@ -12,6 +12,9 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   `Makefile`, `docs/troubleshooting.md`. All 5 pinned SHAs verified against upstream
   tags; `uv.lock` present with hashes.
 - **M1:**
+  - Review fix (D13): `uwu doctor --verify-local` now exits **2** with a stderr
+    error (was exit 0); test updated. Stale M0 status in `PLAN.md`/`README.md`
+    corrected. Docker daemon-reachability deferred to M3.
   - Schemas: `schemas/evidence-1.json` (C4), `workstation-yaml-1.json` (C3),
     `profile-1.json` (C1 profile side, mode+hardware via `kind`).
   - `uwu` CLI (argparse, D11) with subcommands: real `doctor`, `init`; placeholders

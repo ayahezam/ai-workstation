@@ -97,5 +97,7 @@ def test_doctor_cli_json(monkeypatch, capsys):
 def test_doctor_verify_local_stub(capsys):
     import uwu.cli as cli
 
-    assert cli.main(["doctor", "--verify-local"]) == 0
-    assert "M2" in capsys.readouterr().out
+    assert cli.main(["doctor", "--verify-local"]) == 2
+    captured = capsys.readouterr()
+    assert "M2" in captured.err
+    assert captured.out == ""

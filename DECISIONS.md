@@ -111,3 +111,14 @@ A contract change needs an entry here **and** a major version bump.
   deferred to M8 install polish.
 - Consequences: `uwu init` works from a clone and in CI now; a future wheel needs
   the force-include step. No contract impact.
+
+## D13 — `--verify-local` exit status contract (M1)
+- Context: human review — the M1 stub printed "not yet implemented" but exited 0,
+  which a caller/CI could misread as a *successful* privacy check.
+- Choice: until M2 implements it, `uwu doctor --verify-local` prints an error to
+  **stderr** and exits **2** (nonzero). At M2 the contract is fixed: exit 0 only
+  when the local-only guarantee is *verified*; nonzero (1) when a leak is
+  detected; 2 when it cannot run.
+- Consequences: the stub can no longer be mistaken for a passing check; the test
+  asserts the nonzero contract. Docker **daemon reachability** (vs. CLI install)
+  is deferred to M3 (sandbox territory), not M1.
