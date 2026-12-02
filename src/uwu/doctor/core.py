@@ -146,7 +146,9 @@ def recommend(report: SystemReport) -> dict[str, object]:
     else:
         reasons.append("No GPU -> cpu-only; embeddings on CPU, short contexts.")
     reasons.append(f"Session type {report.session}; GUI automation uses Xvfb+VNC in a container.")
-    reasons.append("Mode defaults to local (nothing leaves the machine); run `uwu mode hybrid` to opt in.")
+    reasons.append(
+        "Mode defaults to local (nothing leaves the machine); run `uwu mode hybrid` to opt in."
+    )
     return {"tier": tier, "mode": mode, "reasons": reasons}
 
 

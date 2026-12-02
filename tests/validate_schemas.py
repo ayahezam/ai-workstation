@@ -45,17 +45,19 @@ def main() -> int:
     ws = ROOT / "templates" / ".workstation.yaml"
     if ws.is_file():
         checked += 1
-        problems += _validate(str(ws.relative_to(ROOT)), workstation, yaml.safe_load(ws.read_text()))
+        problems += _validate(
+            str(ws.relative_to(ROOT)), workstation, yaml.safe_load(ws.read_text())
+        )
 
     for path in sorted((ROOT / "profiles").rglob("*.yaml")):
         checked += 1
-        problems += _validate(str(path.relative_to(ROOT)), profile, yaml.safe_load(path.read_text()))
+        problems += _validate(
+            str(path.relative_to(ROOT)), profile, yaml.safe_load(path.read_text())
+        )
 
     for path in sorted((ROOT / "evals" / "fixtures" / "evidence").glob("*.json")):
         checked += 1
-        problems += _validate(
-            str(path.relative_to(ROOT)), evidence, json.loads(path.read_text())
-        )
+        problems += _validate(str(path.relative_to(ROOT)), evidence, json.loads(path.read_text()))
 
     if problems:
         print(f"validate_schemas: {len(problems)} error(s) across {checked} file(s):")

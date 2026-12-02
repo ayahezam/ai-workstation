@@ -53,8 +53,15 @@ def test_recommend_from_fixture(name, tier, session):
 
 @pytest.mark.parametrize(
     ("vram", "tier"),
-    [(None, "cpu-only"), (5.9, "cpu-only"), (6.0, "vram-6"), (11.9, "vram-6"),
-     (12.0, "vram-12"), (23.9, "vram-12"), (24.0, "vram-24")],
+    [
+        (None, "cpu-only"),
+        (5.9, "cpu-only"),
+        (6.0, "vram-6"),
+        (11.9, "vram-6"),
+        (12.0, "vram-12"),
+        (23.9, "vram-12"),
+        (24.0, "vram-24"),
+    ],
 )
 def test_recommend_tier_boundaries(vram, tier):
     assert recommend_tier(vram) == tier
