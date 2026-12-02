@@ -75,12 +75,16 @@ Each milestone: implement → run its acceptance tests → update `PROGRESS.md` 
 
 ### M2 — Profiles, gateway, `uwu mode`, `uwu gateway`, `uwu models`, mock backend *(CHECKPOINT)*
 - `profiles/modes/{local,hybrid}.yaml`, `profiles/hardware/*.yaml` (schema-valid).
-- Evaluate **LiteLLM proxy vs llama-swap** (verify current docs), pick one, log
-  in `DECISIONS.md`. Generated config into `gateway/generated/` (git-ignored).
-- Providers (hybrid, keys in `.env`): **Gemini** + **Groq** via LiteLLM;
-  OpenRouter optional adapter later. Modular `gateway/providers.yaml`.
+- **Gateway selection (D8):** compare **LiteLLM vs llama-swap vs thin custom
+  router** on supply-chain risk (LiteLLM compromise history: Mar + 21 Oct 2026,
+  verify), config fit, C1 alias/context support. Record in `DECISIONS.md`.
+- Generated config into `gateway/generated/` (git-ignored).
+- **Gateway runs in a hardened container (D7, overrides §5.1):** host networking,
+  read-only rootfs, non-root, mounts only generated config + needed keys.
 - `uwu mode local|hybrid` (regen + restart gateway only), `uwu gateway start|stop|
-  status` (host process), `uwu models list|suggest|pull|bench`.
+  status` (container), `uwu models list|suggest|pull|bench`.
+- Providers (hybrid, keys in `.env`): **Gemini** + **Groq** (D4);
+  OpenRouter optional adapter later. Modular `gateway/providers.yaml`.
 - Mock OpenAI-compatible model server with scripted tool calls (CI, no GPU).
 - Context-length test (prompt near limit) + tool-call bench.
 - Acceptance: aliases answer through gateway on real Ollama; context + tool-call
@@ -152,6 +156,7 @@ Each milestone: implement → run its acceptance tests → update `PROGRESS.md` 
 | Small models emit malformed tool calls | agents fail golden tasks | `uwu models bench` includes tool-call test; keep ~8–10 tools/agent; mock server for CI |
 | Wayland breaks host input tools | GUI automation fails | Xvfb + VNC inside container, never host (§5.7) |
 | LiteLLM/llama-swap churn or config drift | gateway breaks on update | Pin version; generated config only; record in `MODULES.md`; fallback documented |
+| **Supply-chain compromise of a dependency** (e.g. LiteLLM Mar + 21 Oct 2026) | malicious code in build/runtime | Pin by SHA + hashes (`uv.lock`), release-age cooldown, prefer low-dependency/auditable gateway; compare at M2 (D8) |
 | Dependency abandonment (Roo Code lesson) | project rots | `MODULES.md` risk column + replacement protocol (§12) |
 | Secret leakage via logs/screenshots/manifests | security failure | Redaction, secret scan pre-commit+CI, browser throwaway profile, never log `.env` |
 | Local-mode egress leak | privacy guarantee broken | Sanitized env, no cloud in generated config, `--verify-local`, optional nftables/ufw recipe |

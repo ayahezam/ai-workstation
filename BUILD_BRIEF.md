@@ -1,5 +1,8 @@
 # Build Brief: AI Workstation (for the coding agent)
 
+> **Naming:** the CLI is `uwu`. Every `wk` in this brief means `uwu`
+> (e.g. `wk doctor` = `uwu doctor`). Project brand: **Orion**.
+
 
 ## 1. Mission and success criteria
 

@@ -27,14 +27,15 @@ A contract change needs an entry here **and** a major version bump.
 - Choice: **`uv`**. `pyproject.toml` uses hatchling backend; `[tool.uv]`.
 - Consequences: CI uses `astral-sh/setup-uv`; pinned in `MODULES.md`.
 
-## D4 — Cloud providers for hybrid mode (M0)
+## D4 — Cloud providers for hybrid mode (M0, revised at M1)
 - Context: §16 Q5, §6. Free-tier providers, privacy.
-- Choice: **Gemini** (primary) + **Groq** (secondary) wired directly through
-  LiteLLM at M2. **OpenRouter** optional adapter later. Provider config modular
+- Choice: **Gemini** (primary) + **Groq** (secondary) as the cloud **providers**
+  for hybrid mode. **OpenRouter** optional adapter later. Provider config modular
   in `gateway/providers.yaml`; keys only in `.env`.
+- **Scope limit (revised):** this fixes the *providers only*. It does **not**
+  choose the gateway software — that stays open until M2 (see D8).
 - Consequences: free-tier inputs may be used for training — docs must warn;
   cloud escalation only for projects whose `.workstation.yaml` allows it.
-  LiteLLM-vs-llama-swap evaluation still due at M2 (this only fixes providers).
 
 ## D5 — v0.1 scope (M0)
 - Context: §16 Q6.
@@ -48,3 +49,47 @@ A contract change needs an entry here **and** a major version bump.
   Repo is **private**. Release notes via `RELEASE_NOTES.md` (no `gh`).
 - Consequences: human checks the Actions tab for CI status; M8 release is a
   manual paste unless `gh` is installed later.
+
+## D7 — Gateway runs in a hardened container (M1, overrides BUILD_BRIEF §5.1)
+- Context: §5.1 says the gateway is a **host process** so it can reach a
+  host-installed Ollama. Human override: security hardening wins.
+- Options: (a) host process (brief default); (b) hardened container.
+- Choice: **hardened container** — host networking (so it can reach Ollama on
+  `127.0.0.1` without exposing it), **read-only root filesystem**, **non-root**
+  user, mounting **only** the generated config and needed keys. No other host
+  paths.
+- Consequences: `uwu gateway` manages a container, not a bare process. Ollama
+  still bound to localhost; container reaches it via host networking. Local-mode
+  guarantee unchanged (sanitized env, no cloud backends). Update ARCHITECTURE at M2.
+
+## D8 — Gateway software: open until M2 (M1)
+- Context: human note — LiteLLM was compromised in March and again on
+  21 Oct 2026 (reported; verify at M2). Supply-chain risk is now a first-class
+  criterion.
+- Choice: **defer** gateway selection to M2. Candidates: **LiteLLM**, **llama-swap**,
+  and a **thin custom router**. Evaluate on supply-chain risk (compromise
+  history, release cadence, dependency tree, maintainer count), config fit, and
+  the C1 alias/context requirements. Record result + evidence in `DECISIONS.md`.
+- Consequences: M2 acceptance includes this comparison; no gateway dependency
+  is pinned before then.
+
+## D9 — Supply-chain pinning (M1)
+- Context: human directive. Reproducible, tamper-evident builds.
+- Choice:
+  - Python deps locked by **`uv.lock` with hashes**; **release-age cooldown**
+    (do not adopt a release younger than a set age, default 14 days) before
+    bumping.
+  - **GitHub Actions pinned by commit SHA** (not tags).
+  - **pre-commit hooks pinned by commit SHA** (`# frozen:` via
+    `pre-commit autoupdate --freeze`).
+  - CI `permissions: contents: read` (already set).
+- Consequences: bumps are deliberate, reviewed changes; `MODULES.md` records
+  versions + dates. Cooldown may delay adopting fresh fixes — accepted trade-off.
+
+## D10 — `make test` unsets PYTHONPATH (M1)
+- Context: on the author machine the ROS `/opt/ros/jazzy` pytest plugin autoloads
+  and breaks collection. The `PYTEST_DISABLE_PLUGIN_AUTOLOAD` workaround is a
+  local hack; a clean env is better.
+- Choice: `make test` runs `env -u PYTHONPATH ... pytest`. Documented in
+  `docs/troubleshooting.md`.
+- Consequences: reproducible local runs; CI unaffected (no ROS).
