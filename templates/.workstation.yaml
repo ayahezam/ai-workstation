@@ -1,0 +1,9 @@
+# .workstation.yaml — per-project Orion config (template).
+# Schema: schemas/workstation-yaml-1.json
+cloud: ask            # never | ask | allowed  (default: ask)
+allowed_domains: []   # browser/sandbox network allowlist (T3)
+workspace_root: .     # confinement root for T0/T1
+tools:                # allowlist per agent role (C2 servers)
+  coder: [workspace, shell, notebook, knowledge]
+  researcher: [workspace, knowledge, browser]
+  reporter: [reports]

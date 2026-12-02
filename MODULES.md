@@ -1,0 +1,23 @@
+# MODULES
+
+One row per module: implementation, contracts spoken, license, last release,
+maintainers, fallback, last verified date, risk.
+
+| Module | Implementation | Contracts | License | Last release | Maintainers | Fallback | Last verified | Risk |
+|--------|----------------|-----------|---------|--------------|-------------|----------|---------------|------|
+| CLI `uwu` | Python (hatchling), `src/uwu/` | C1,C3,C4 | Apache-2.0 | — | Orion | — | 2026-12-02 | low |
+| Gateway | LiteLLM proxy (TBD at M2) | C1 | Apache-2.0 | TBD | Orion | llama-swap | — | med (dep churn) |
+| workspace server | Python MCP SDK | C2,C4 | Apache-2.0 | — | Orion | — | — | low |
+| shell server | Python MCP SDK | C2,C4,C5 | Apache-2.0 | — | Orion | — | — | med (sandbox escape) |
+| notebook server | nbformat + jupyter_client | C2,C4 | Apache-2.0 | — | Orion | — | — | med |
+| knowledge server | SQLite + embeddings | C2,C4 | Apache-2.0 | — | Orion | — | — | med |
+| browser server | Playwright + Xvfb/VNC | C2,C4,C5 | Apache-2.0 | — | Orion | — | — | med |
+| reports server | reportlab + python-docx | C2,C4 | Apache-2.0 | — | Orion | — | — | low |
+| desktop server | stub (M9 design only) | C2 | Apache-2.0 | — | Orion | — | — | low |
+| `uwu_evidence` | Python shared lib | C4 | Apache-2.0 | — | Orion | — | — | low |
+| gitleaks | secret scan (pre-commit+CI) | — | MIT | v8.30.1 (2026-03-21) | gitleaks org | TruffleHog | 2026-12-02 | **feature-complete, security patches only; review successor (Betterleaks)** |
+| ruff | lint/format | — | MIT | 0.17.6 | astral | — | 2026-12-02 | low |
+| uv | env/package mgr | — | Apache-2.0/MIT | 0.13.9 | astral | pipx | 2026-12-02 | low |
+
+Replacement protocol: install beside the incumbent, run golden tasks, switch,
+keep the old one two weeks, update this table. See `docs/adding-a-module.md`.

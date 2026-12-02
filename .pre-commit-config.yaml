@@ -1,0 +1,14 @@
+# Orion pre-commit hooks. Pinned revs verified 2026-12-02.
+#   ruff 0.17.6, gitleaks 8.30.1 (feature-complete; see MODULES.md risk note).
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
