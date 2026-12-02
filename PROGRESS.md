@@ -7,6 +7,10 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   `uwu models`, mock backend. M2 is a CHECKPOINT.
 - Current: All core M2 features implemented and tested. Ready for human review at CHECKPOINT.
 
+## Now
+- Milestone: **M2 — DONE.** All core M2 features implemented, tested, committed, pushed, and tagged (v0.1.0-M2). CI green.
+- Next: Human review at CHECKPOINT before starting M3.
+
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
   `Makefile`, `docs/troubleshooting.md`. All 5 pinned SHAs verified against upstream
@@ -29,18 +33,18 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Acceptance PASSED on author machine: `uwu doctor` -> 6.0 GiB VRAM, 31.03 GiB RAM,
     Wayland, 84.3 GiB disk free, Docker ok, tier=vram-6 mode=local.
   - `make check` green: ruff clean, 33 passed. `validate_schemas` OK.
-- **M2 (in progress):**
+- **M2:**
   - Profiles: `profiles/modes/{local,hybrid}.yaml`, `profiles/hardware/{vram-6,vram-12,vram-24,cpu-only}.yaml` — all schema-valid.
   - Gateway selection (D8): **llama-swap selected** over LiteLLM and thin custom router. Comparison + evidence recorded in `DECISIONS.md`.
   - Gateway config generation: Jinja2 template `gateway/templates/llama-swap-config.yaml.j2` → `gateway/generated/config.yaml` (git-ignored).
-  - `uwu mode local|hybrid` (regen + restart gateway), `uwu gateway start|stop|status|config|validate` (container), `uwu models list|suggest|pull|bench`.
+  - `uwu mode local|hybrid` (regen + restart gateway), `uwu gateway start|stop|status|config|validate` (hardened container), `uwu models list|suggest|pull|bench`.
   - Providers (hybrid): Gemini + Groq configured as llama-swap peers in `gateway/providers.yaml`; keys via `${env.KEY}`.
   - Mock OpenAI-compatible model server at `tests/mock_server/server.py` for CI (no GPU).
   - `uwu doctor --verify-local` implemented: exit 0 only when local-only verified, 1 on leak, 2 on cannot run.
   - `MODULES.md` updated with llama-swap v277 (2026-11-27).
-  - All tests pass (`make check` green).
+  - Commit `23f46f6`, tag `v0.1.0-M2` pushed. CI green.
 
-## Resume commands
+## Resume commands (for M3)
 ```
 cd /home/daria/Workspace/projects/ai-workstation
 git status
@@ -55,5 +59,5 @@ uv run python -m tests.validate_schemas
 ```
 
 ## Blockers
-- None. CI green must be confirmed by human in the Actions tab.
+- None. CI green confirmed via `gh run list`.
 - M2 CHECKPOINT: stop for human review before starting M3.
