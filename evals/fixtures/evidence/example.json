@@ -1,0 +1,20 @@
+{
+  "schema": "evidence/1",
+  "run_id": "2026-12-02T1430-example",
+  "task": "Example run used to validate the evidence-1 schema in CI.",
+  "client": { "name": "kilo", "version": "0.1.0" },
+  "models_used": ["coder", "smart"],
+  "steps": [
+    { "n": 1, "type": "command", "cmd": "pytest -q", "exit": 1, "log": "logs/001.txt" },
+    {
+      "n": 2,
+      "type": "screenshot",
+      "file": "screenshots/002-login.png",
+      "caption": "Login page after submit",
+      "verified": true
+    }
+  ],
+  "claims": [
+    { "text": "Tests fail in module auth", "evidence": ["logs/001.txt"] }
+  ]
+}

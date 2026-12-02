@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orion.local/schemas/evidence-1.json",
+  "title": "Evidence manifest (C4/1)",
+  "description": "A run lives in runs/<run_id>/manifest.yaml. The report builder rejects any claim without evidence and any screenshot without a caption.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "run_id", "task", "steps"],
+  "properties": {
+    "schema": { "const": "evidence/1" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "task": { "type": "string" },
+    "client": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "models_used": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "steps": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/step" }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["text", "evidence"],
+        "properties": {
+          "text": { "type": "string" },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string" },
+            "description": "Paths (under runs/<run_id>/) backing this claim. At least one required."
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["n", "type"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 1 },
+        "type": { "enum": ["command", "screenshot", "tool", "note"] },
+        "cmd": { "type": "string" },
+        "exit": { "type": "integer" },
+        "log": { "type": "string" },
+        "file": { "type": "string" },
+        "caption": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "text": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "command" } } },
+          "then": { "required": ["cmd"] }
+        },
+        {
+          "if": { "properties": { "type": { "const": "screenshot" } } },
+          "then": { "required": ["file", "caption"] }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "gpu": { "name": "NVIDIA GeForce RTX 4090", "vram_gb": 24.0 },
+  "ram_gb": 64.0,
+  "session": "x11",
+  "disk_free_gb": 512.0,
+  "docker": { "installed": true, "compose": true, "user_in_group": true },
+  "graphics": "x11",
+  "notes": []
+}

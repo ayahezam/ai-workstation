@@ -93,3 +93,21 @@ A contract change needs an entry here **and** a major version bump.
 - Choice: `make test` runs `env -u PYTHONPATH ... pytest`. Documented in
   `docs/troubleshooting.md`.
 - Consequences: reproducible local runs; CI unaffected (no ROS).
+
+## D11 — CLI framework: argparse (M1)
+- Context: PLAN §3 left "argparse vs typer" open for M1.
+- Options: (a) argparse (stdlib, zero deps); (b) typer (nicer UX, adds deps).
+- Choice: **argparse**. Aligns with D9 supply-chain minimalism (no new runtime
+  dependency); the M0 stub already used it. Subcommand surface is small.
+- Consequences: help/UX is plain but adequate; can add a thin formatter later
+  without touching the contract. No dependency added to `pyproject.toml`.
+
+## D12 — Templates shipped from repo root in v0.1 (M1)
+- Context: `uwu init` copies `templates/AGENTS.md` and `templates/.workstation.yaml`.
+  In a wheel install these are not inside the package yet.
+- Choice: `templates_dir()` resolves `$UWU_TEMPLATES_DIR`, then repo-root
+  `templates/` (editable / `uv run`), then `uwu/templates` package data as a
+  fallback. Packaging templates as real package data (hatch force-include) is
+  deferred to M8 install polish.
+- Consequences: `uwu init` works from a clone and in CI now; a future wheel needs
+  the force-include step. No contract impact.

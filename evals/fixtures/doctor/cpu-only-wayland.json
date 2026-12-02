@@ -1,0 +1,9 @@
+{
+  "gpu": null,
+  "ram_gb": 8.0,
+  "session": "wayland",
+  "disk_free_gb": 32.0,
+  "docker": { "installed": false, "compose": false, "user_in_group": false },
+  "graphics": "wayland",
+  "notes": ["No NVIDIA GPU detected; CPU-only tier recommended."]
+}

@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orion.local/schemas/profile-1.json",
+  "title": "Orion profile (mode or hardware)",
+  "description": "C1/1 profile side. One schema validates both mode profiles (profiles/modes/*.yaml) and hardware profiles (profiles/hardware/*.yaml), discriminated by `kind`.",
+  "oneOf": [
+    { "$ref": "#/$defs/modeProfile" },
+    { "$ref": "#/$defs/hardwareProfile" }
+  ],
+  "$defs": {
+    "alias": {
+      "type": "string",
+      "enum": ["fast", "coder", "heavy", "embed", "vision", "smart"]
+    },
+    "modeProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "mode"],
+      "properties": {
+        "kind": { "const": "mode" },
+        "mode": { "enum": ["local", "hybrid"] },
+        "aliases": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/alias" },
+          "description": "Aliases this mode defines. Undefined aliases return a clear error (C1)."
+        },
+        "escalation": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/alias" },
+          "description": "Ordered escalation chain for a task that is too big."
+        },
+        "cloud": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Hybrid only. Providers allowed for this mode; keys live in .env, never here.",
+          "properties": {
+            "providers": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "hardwareProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "tier"],
+      "properties": {
+        "kind": { "const": "hardware" },
+        "tier": { "enum": ["vram-6", "vram-12", "vram-24", "cpu-only"] },
+        "vram_gb": { "type": "number", "minimum": 0 },
+        "ram_gb": { "type": "number", "minimum": 0 },
+        "aliases": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Per-alias model target. A profile may leave an alias undefined.",
+          "properties": {
+            "fast": { "$ref": "#/$defs/aliasTarget" },
+            "coder": { "$ref": "#/$defs/aliasTarget" },
+            "heavy": { "$ref": "#/$defs/aliasTarget" },
+            "embed": { "$ref": "#/$defs/aliasTarget" },
+            "vision": { "$ref": "#/$defs/aliasTarget" },
+            "smart": { "$ref": "#/$defs/aliasTarget" }
+          }
+        }
+      }
+    },
+    "aliasTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model"],
+      "properties": {
+        "model": { "type": "string", "description": "Candidate model tag; verified to exist before use." },
+        "context": { "type": "integer", "minimum": 1, "description": "Context length for this alias (C1, verified near the limit)." },
+        "options": { "type": "object", "description": "Backend-specific options (e.g. temperature, num_gpu)." }
+      }
+    }
+  }
+}

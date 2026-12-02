@@ -1,0 +1,9 @@
+{
+  "gpu": { "name": "NVIDIA GeForce RTX 3060", "vram_gb": 6.0 },
+  "ram_gb": 24.0,
+  "session": "x11",
+  "disk_free_gb": 88.1,
+  "docker": { "installed": true, "compose": true, "user_in_group": true },
+  "graphics": "x11",
+  "notes": []
+}

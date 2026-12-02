@@ -1,0 +1,9 @@
+{
+  "gpu": null,
+  "ram_gb": 16.0,
+  "session": "x11",
+  "disk_free_gb": 64.0,
+  "docker": { "installed": true, "compose": false, "user_in_group": false },
+  "graphics": "x11",
+  "notes": ["No NVIDIA GPU detected; CPU-only tier recommended."]
+}

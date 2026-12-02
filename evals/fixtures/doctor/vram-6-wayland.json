@@ -1,0 +1,9 @@
+{
+  "gpu": { "name": "NVIDIA GeForce RTX 3060 Laptop GPU", "vram_gb": 6.0 },
+  "ram_gb": 31.0,
+  "session": "wayland",
+  "disk_free_gb": 123.4,
+  "docker": { "installed": true, "compose": true, "user_in_group": true },
+  "graphics": "wayland",
+  "notes": []
+}

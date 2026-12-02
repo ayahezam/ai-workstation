@@ -1,0 +1,9 @@
+{
+  "gpu": { "name": "NVIDIA GeForce RTX 4070", "vram_gb": 12.0 },
+  "ram_gb": 32.0,
+  "session": "x11",
+  "disk_free_gb": 210.0,
+  "docker": { "installed": true, "compose": true, "user_in_group": true },
+  "graphics": "x11",
+  "notes": []
+}

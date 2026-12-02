@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orion.local/schemas/workstation-yaml-1.json",
+  "title": "Workstation config (.workstation.yaml)",
+  "description": "C3/1 per-project instruction/config layer. Validated by `uwu` and CI.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "cloud": {
+      "type": "string",
+      "enum": ["never", "ask", "allowed"],
+      "default": "ask",
+      "description": "Cloud escalation policy. never = local only; ask = prompt per project; allowed = hybrid permitted."
+    },
+    "allowed_domains": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": [],
+      "description": "Browser/sandbox network allowlist (tier T3). Empty = no network."
+    },
+    "workspace_root": {
+      "type": "string",
+      "default": ".",
+      "description": "Confinement root for tiers T0/T1. Relative to the project dir."
+    },
+    "tools": {
+      "type": "object",
+      "description": "Allowlist of C2 tool servers per agent role. A role lists the servers it may call.",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string" }
+      },
+      "default": {}
+    }
+  }
+}
