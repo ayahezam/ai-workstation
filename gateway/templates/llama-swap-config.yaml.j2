@@ -3,43 +3,27 @@
 # into gateway/generated/config.yaml (git-ignored).
 # DO NOT EDIT THE GENERATED FILE DIRECTLY.
 
-models:
-{% for alias, target in hardware_aliases.items() %}
-  {{ alias }}:
-    cmd: "llama-server --port ${PORT} -m {{ target.model }} --ctx-size {{ target.context }}{% if alias == 'embed' %} --embedding{% endif %} {% for k, v in target.options.items() %}--{{ k }} {{ v }} {% endfor %}"
-    name: "{{ alias }}"
-    contextSize: {{ target.context }}
-    aliases:
-      - "{{ alias }}"
-    {% if target.options.get('num_gpu', 0) > 0 %}
-    env:
-      - "CUDA_VISIBLE_DEVICES=0"
-    {% endif %}
-{% endfor %}
-
-# Routing: only one model at a time for vram-6, allow multiple for higher tiers
-routing:
-  router:
-    use: "group"
-    settings:
-      groups:
-        chat:
-          swap: true
-          exclusive: true
-          members: [{% for alias in ['fast', 'coder', 'heavy', 'smart'] %}{% if hardware_aliases.get(alias) %}"{{ alias }}",{% endif %}{% endfor %}]
-        helpers:
-          swap: false
-          exclusive: false
-          members: [{% if hardware_aliases.get('embed') %}"embed",{% endif %}{% if hardware_aliases.get('vision') %}"vision",{% endif %}]
-        always-on:
-          persistent: true
-          swap: false
-          exclusive: false
-          members: []
+# Local models via Ollama peer (host networking reaches Ollama on 127.0.0.1:11434)
+peers:
+  ollama:
+    proxy: "http://127.0.0.1:11434/v1"
+    models:
+      {% for alias, target in hardware_aliases.items() %}
+      - "{{ target.model }}"
+      {% endfor %}
+    filters:
+      setParams:
+        provider:
+          data_collection: "deny"
+    timeouts:
+      connect: 10
+      keepalive: 30
+      responseHeader: 300
+      tlsHandshake: 5
+      idleConn: 90
 
 # Cloud peers (hybrid mode only)
 {% if mode == 'hybrid' %}
-peers:
   {% for provider_name, provider in providers.items() %}
   {{ provider.peer_name }}:
     proxy: "{{ provider.proxy }}"

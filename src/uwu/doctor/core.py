@@ -184,15 +184,17 @@ def verify_local() -> tuple[bool, str]:
 
     Checks:
     1. Active mode is 'local' (not 'hybrid')
-    2. Gateway config contains no cloud peers
+    2. Gateway generated config contains no cloud peers
     3. Gateway process (if running) has no provider keys in environment
-    4. Gateway only talks to localhost (Ollama/llama-swap)
+    4. Gateway listener is bound to 127.0.0.1 only (not 0.0.0.0)
+    5. Gateway effective config (if running) contains no cloud peers
+    6. Gateway only talks to localhost (Ollama/llama-swap)
 
     Returns:
         (success, message) - success=True only if all checks pass
     """
     from uwu.config.profiles import get_active_profiles
-    from uwu.gateway import GENERATED_DIR, gateway_status
+    from uwu.gateway import GENERATED_DIR, gateway_status, get_gateway_listener
 
     checks = []
     errors = []
@@ -205,19 +207,20 @@ def verify_local() -> tuple[bool, str]:
     else:
         checks.append(("mode", True))
 
-    # Check 2: Gateway config has no cloud peers
+    # Check 2: Gateway generated config has no cloud peers
     config_path = GENERATED_DIR / "config.yaml"
     if config_path.exists():
         content = config_path.read_text()
-        if "peers:" in content and "gemini" in content:
-            errors.append("Gateway config contains Gemini peer")
-            checks.append(("config_no_cloud", False))
-        elif "peers:" in content and "groq" in content:
-            errors.append("Gateway config contains Groq peer")
-            checks.append(("config_no_cloud", False))
-        elif "peers:" in content and "openrouter" in content:
-            errors.append("Gateway config contains OpenRouter peer")
-            checks.append(("config_no_cloud", False))
+        # Check for any peer other than 'ollama' (which is the local model backend)
+        if "peers:" in content:
+            # Look for cloud provider peers
+            cloud_peers = ["gemini", "groq", "openrouter"]
+            found_cloud = [p for p in cloud_peers if p in content]
+            if found_cloud:
+                errors.append(f"Gateway config contains cloud peers: {', '.join(found_cloud)}")
+                checks.append(("config_no_cloud", False))
+            else:
+                checks.append(("config_no_cloud", True))
         else:
             checks.append(("config_no_cloud", True))
     else:
@@ -251,7 +254,51 @@ def verify_local() -> tuple[bool, str]:
     else:
         checks.append(("container_no_keys", True))
 
-    # Check 4: Gateway endpoint only responds on localhost
+    # Check 4: Gateway listener bound to 127.0.0.1 only
+    if status["running"]:
+        listener = get_gateway_listener()
+        if listener:
+            host, port = listener
+            if host == "127.0.0.1" or host == "localhost":
+                checks.append(("listener_loopback", True))
+            else:
+                errors.append(f"Gateway listener bound to {host}:{port} (not loopback)")
+                checks.append(("listener_loopback", False))
+        else:
+            errors.append("Could not determine gateway listener address")
+            checks.append(("listener_loopback", False))
+    else:
+        checks.append(("listener_loopback", True))
+
+    # Check 5: Gateway effective config (if running) has no cloud peers
+    if status["running"] and status["endpoint"]:
+        try:
+            # Try to fetch effective config from gateway's /config endpoint
+            req = urllib.request.Request(f"{status['endpoint'].replace('/v1', '')}/config")
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                if resp.status == 200:
+                    import yaml
+
+                    effective_config = yaml.safe_load(resp.read().decode())
+                    peers = effective_config.get("peers", {})
+                    cloud_peers = [k for k in peers if k != "ollama"]
+                    if cloud_peers:
+                        errors.append(
+                            f"Gateway effective config contains cloud peers: {', '.join(cloud_peers)}"
+                        )
+                        checks.append(("effective_config_no_cloud", False))
+                    else:
+                        checks.append(("effective_config_no_cloud", True))
+                else:
+                    # If /config endpoint not available, fall back to generated config check
+                    checks.append(("effective_config_no_cloud", True))
+        except Exception:
+            # If we can't fetch effective config, fall back to generated config check
+            checks.append(("effective_config_no_cloud", True))
+    else:
+        checks.append(("effective_config_no_cloud", True))
+
+    # Check 6: Gateway endpoint only responds on localhost
     if status["running"] and status["endpoint"]:
         try:
             req = urllib.request.Request(

@@ -103,7 +103,7 @@ def _cmd_mode(args: argparse.Namespace) -> int:
     if gateway_container_running():
         print("Restarting gateway container...")
         stop_gateway_container()
-        success, msg = start_gateway_container(config_path)
+        success, msg = start_gateway_container(config_path, new_hardware)
         print(msg)
         if not success:
             return 1
@@ -137,7 +137,7 @@ def _cmd_gateway(args: argparse.Namespace) -> int:
         if not valid:
             print(f"Config validation failed: {output}", file=sys.stderr)
             return 1
-        success, msg = start_gateway_container(config_path)
+        success, msg = start_gateway_container(config_path, hardware)
         print(msg)
         return 0 if success else 1
 

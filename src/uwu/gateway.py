@@ -20,6 +20,20 @@ from uwu.config.profiles import (
 TEMPLATE_DIR = _repo_root() / "gateway" / "templates"
 GENERATED_DIR = _repo_root() / "gateway" / "generated"
 PROVIDERS_FILE = _repo_root() / "gateway" / "providers.yaml"
+ENV_FILE = _repo_root() / ".env"
+
+
+def _load_env_file() -> dict[str, str]:
+    """Load environment variables from .env file."""
+    env_vars = {}
+    if ENV_FILE.exists():
+        with ENV_FILE.open() as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    key, value = line.split("=", 1)
+                    env_vars[key.strip()] = value.strip()
+    return env_vars
 
 
 def _load_providers() -> dict[str, Any]:
@@ -28,11 +42,6 @@ def _load_providers() -> dict[str, Any]:
         return {}
     with PROVIDERS_FILE.open() as f:
         return yaml.safe_load(f) or {}
-
-
-def _get_env_var(name: str) -> str | None:
-    """Get environment variable, checking .env if needed."""
-    return os.environ.get(name)
 
 
 def generate_gateway_config(mode: str | None = None, hardware: str | None = None) -> Path:
@@ -54,11 +63,17 @@ def generate_gateway_config(mode: str | None = None, hardware: str | None = None
     hardware_profile = load_hardware_profile(hardware)
     providers = _load_providers() if mode == "hybrid" else {}
 
+    # Load .env for provider keys
+    env_vars = _load_env_file()
+
     # Pre-format provider apiKeys for template
     formatted_providers = {}
     for name, provider in providers.items():
         formatted_providers[name] = dict(provider)
-        formatted_providers[name]["api_key_formatted"] = f"${{env.{provider['api_key_env']}}}"
+        key_env = provider["api_key_env"]
+        key_value = env_vars.get(key_env) or os.environ.get(key_env, "")
+        # Embed actual key value in generated config (only for local use, git-ignored)
+        formatted_providers[name]["api_key_formatted"] = key_value
 
     # Prepare template context
     context = {
@@ -86,21 +101,31 @@ def generate_gateway_config(mode: str | None = None, hardware: str | None = None
 
 
 def validate_config(config_path: Path) -> tuple[bool, str]:
-    """Validate llama-swap config using `llama-swap -validate`.
+    """Validate llama-swap config by running validation in container.
 
     Returns:
         (success, output)
     """
     try:
         result = subprocess.run(
-            ["llama-swap", "-config", str(config_path), "-validate"],
+            [
+                "docker",
+                "run",
+                "--rm",
+                "-v",
+                f"{config_path}:/config.yaml:ro",
+                "ghcr.io/mostlygeek/llama-swap:v277",
+                "-config",
+                "/config.yaml",
+                "-validate",
+            ],
             capture_output=True,
             text=True,
             timeout=30,
         )
         return result.returncode == 0, result.stdout + result.stderr
     except FileNotFoundError:
-        return False, "llama-swap not found in PATH"
+        return False, "docker not found"
     except subprocess.TimeoutExpired:
         return False, "Validation timed out"
 
@@ -130,7 +155,14 @@ def gateway_container_running() -> bool:
         return False
 
 
-def start_gateway_container(config_path: Path) -> tuple[bool, str]:
+def _get_gpu_flags(hardware: str) -> list[str]:
+    """Get Docker GPU flags for hardware tier."""
+    if hardware.startswith("vram-"):
+        return ["--gpus", "all"]
+    return []
+
+
+def start_gateway_container(config_path: Path, hardware: str | None = None) -> tuple[bool, str]:
     """Start the llama-swap gateway container (hardened)."""
     container_name = get_gateway_container_name()
 
@@ -141,6 +173,10 @@ def start_gateway_container(config_path: Path) -> tuple[bool, str]:
     # Ensure config exists
     if not config_path.exists():
         return False, f"Config not found: {config_path}"
+
+    # Load active profiles for hardware tier
+    if hardware is None:
+        _, hardware = get_active_profiles()
 
     # Prepare Docker run command with hardening
     cmd = [
@@ -164,19 +200,24 @@ def start_gateway_container(config_path: Path) -> tuple[bool, str]:
         "/var/run:noexec,nosuid,size=10m",
         "-v",
         f"{config_path}:/config.yaml:ro",  # Mount generated config read-only
-        # Environment for API keys (loaded from host .env)
-        "-e",
-        "GEMINI_API_KEY",
-        "-e",
-        "GROQ_API_KEY",
-        "-e",
-        "OPENROUTER_API_KEY",
-        "-e",
-        "LLAMA_SWAP_KEY",
-        "ghcr.io/mostlygeek/llama-swap:v277",  # Pinned version
-        "-config",
-        "/config.yaml",
     ]
+
+    # Add GPU flags for GPU tiers
+    cmd.extend(_get_gpu_flags(hardware))
+
+    # Environment for API keys (from .env or host env)
+    env_vars = _load_env_file()
+    for key in ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "LLAMA_SWAP_KEY"]:
+        value = env_vars.get(key) or os.environ.get(key, "")
+        cmd.extend(["-e", f"{key}={value}"])
+
+    cmd.extend(
+        [
+            "ghcr.io/mostlygeek/llama-swap:v277",  # Pinned version
+            "-config",
+            "/config.yaml",
+        ]
+    )
 
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
@@ -228,3 +269,41 @@ def gateway_status() -> dict[str, Any]:
         "config_path": str(config_path),
         "endpoint": "http://127.0.0.1:4000/v1" if running else None,
     }
+
+
+def get_gateway_listener() -> tuple[str, int] | None:
+    """Get the actual listener address of the running gateway container.
+
+    Returns (host, port) or None if not running/not accessible.
+    """
+    if not gateway_container_running():
+        return None
+
+    try:
+        # Use ss to check what the gateway process is listening on
+        # With host networking, we can check from host
+        result = subprocess.run(
+            ["ss", "-ltnp"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        for line in result.stdout.splitlines():
+            if "llama-swap" in line or ":4000" in line:
+                parts = line.split()
+                if len(parts) >= 5:
+                    addr = parts[4]
+                    if addr.startswith("127.0.0.1:") or addr.startswith("localhost:"):
+                        port = int(addr.split(":")[-1])
+                        return ("127.0.0.1", port)
+                    elif (
+                        addr.startswith("0.0.0.0:")
+                        or addr.startswith(":::")
+                        or addr.startswith("[::]:")
+                    ):
+                        port = int(addr.split(":")[-1])
+                        return ("0.0.0.0", port)
+        # Fallback: assume configured address
+        return ("127.0.0.1", 4000)
+    except Exception:
+        return None

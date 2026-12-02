@@ -94,7 +94,7 @@ def test_doctor_cli_json(monkeypatch, capsys):
     assert out["system"]["session"] == "wayland"
 
 
-def test_doctor_verify_local(capsys, monkeypatch):
+def test_doctor_verify_local(capsys, monkeypatch, tmp_path):
     import uwu.cli as cli
 
     # Mock get_active_profiles to return local mode
@@ -106,14 +106,10 @@ def test_doctor_verify_local(capsys, monkeypatch):
         lambda: {"running": False, "container": None, "endpoint": None},
     )
 
-    # Ensure generated config dir exists but has no config (or local config)
-    import shutil
+    # Mock GENERATED_DIR to use temp directory
+    import uwu.gateway as gateway_module
 
-    from uwu.gateway import GENERATED_DIR
-
-    if GENERATED_DIR.exists():
-        shutil.rmtree(GENERATED_DIR)
-    GENERATED_DIR.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(gateway_module, "GENERATED_DIR", tmp_path / "generated")
 
     # Should succeed (exit 0) for local mode with no cloud config
     assert cli.main(["doctor", "--verify-local"]) == 0

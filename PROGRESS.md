@@ -3,11 +3,6 @@
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
 ## Now
-- Milestone: **M2 — IN PROGRESS.** Profiles, gateway (hardened container), `uwu mode`, `uwu gateway`,
-  `uwu models`, mock backend. M2 is a CHECKPOINT.
-- Current: All core M2 features implemented and tested. Ready for human review at CHECKPOINT.
-
-## Now
 - Milestone: **M2 — DONE.** All core M2 features implemented, tested, committed, pushed, and tagged (v0.1.0-M2). CI green.
 - Next: Human review at CHECKPOINT before starting M3.
 
@@ -36,11 +31,12 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 - **M2:**
   - Profiles: `profiles/modes/{local,hybrid}.yaml`, `profiles/hardware/{vram-6,vram-12,vram-24,cpu-only}.yaml` — all schema-valid.
   - Gateway selection (D8): **llama-swap selected** over LiteLLM and thin custom router. Comparison + evidence recorded in `DECISIONS.md`.
-  - Gateway config generation: Jinja2 template `gateway/templates/llama-swap-config.yaml.j2` → `gateway/generated/config.yaml` (git-ignored).
+  - Gateway config generation: Jinja2 template `gateway/templates/llama-swap-config.yaml.j2` → `gateway/generated/config.yaml` (git-ignored). Uses Ollama peer for local models.
   - `uwu mode local|hybrid` (regen + restart gateway), `uwu gateway start|stop|status|config|validate` (hardened container), `uwu models list|suggest|pull|bench`.
-  - Providers (hybrid): Gemini + Groq configured as llama-swap peers in `gateway/providers.yaml`; keys via `${env.KEY}`.
+  - Providers (hybrid): Gemini + Groq configured as llama-swap peers in `gateway/providers.yaml`; keys loaded from `.env` and embedded in generated config.
   - Mock OpenAI-compatible model server at `tests/mock_server/server.py` for CI (no GPU).
-  - `uwu doctor --verify-local` implemented: exit 0 only when local-only verified, 1 on leak, 2 on cannot run.
+  - `uwu doctor --verify-local` implemented: exit 0 only when local-only verified (checks mode, config, container env, listener binding, effective config, endpoint).
+  - Integration tests: `tests/test_gateway.py` covers config generation, validation, verify_local, mock server.
   - `MODULES.md` updated with llama-swap v277 (2026-11-27).
   - Commit `23f46f6`, tag `v0.1.0-M2` pushed. CI green.
 
