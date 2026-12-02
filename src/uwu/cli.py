@@ -1,23 +1,35 @@
 """Orion CLI (`uwu`).
 
-Subcommands land per milestone. M1: ``doctor`` and ``init`` are real; the rest
-are placeholders that print where they will land.
+Subcommands land per milestone. M1: ``doctor`` and ``init`` are real; M2 adds
+``mode``, ``gateway``, ``models``; M3 adds ``sandbox``, ``mcp``; M7 adds
+``eval``, ``report``.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from uwu import __version__
-from uwu.doctor import collect, recommend, render_json, render_text
+from uwu.config.profiles import (
+    get_active_profiles,
+    list_available_hardware,
+    list_available_modes,
+    set_active_profiles,
+)
+from uwu.doctor import collect, recommend, render_json, render_text, verify_local
+from uwu.gateway import (
+    gateway_status,
+    generate_gateway_config,
+    start_gateway_container,
+    stop_gateway_container,
+    validate_config,
+)
 from uwu.init import init_project
 
 _STUBS = {
-    "mode": "M2",
-    "gateway": "M2",
-    "models": "M2",
     "sandbox": "M3",
     "mcp": "M3",
     "eval": "M7",
@@ -27,13 +39,9 @@ _STUBS = {
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
     if args.verify_local:
-        # Nonzero until M2: a verify command must never report success it did not
-        # achieve (a caller could treat exit 0 as "local guarantee holds").
-        print(
-            "uwu doctor --verify-local: error: not yet implemented (M2).",
-            file=sys.stderr,
-        )
-        return 2
+        success, msg = verify_local()
+        print(msg)
+        return 0 if success else 1
     report = collect()
     rec = recommend(report)
     if args.json:
@@ -51,6 +59,215 @@ def _cmd_init(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_mode(args: argparse.Namespace) -> int:
+    if args.show:
+        mode, hardware = get_active_profiles()
+        print(f"mode: {mode}")
+        print(f"hardware: {hardware}")
+        return 0
+
+    if not args.mode and not args.hardware:
+        print("uwu mode: error: specify --mode or --hardware", file=sys.stderr)
+        return 1
+
+    current_mode, current_hardware = get_active_profiles()
+    new_mode = args.mode or current_mode
+    new_hardware = args.hardware or current_hardware
+
+    # Validate
+    if new_mode not in list_available_modes():
+        print(f"uwu mode: error: unknown mode '{new_mode}'", file=sys.stderr)
+        print(f"Available modes: {', '.join(list_available_modes())}")
+        return 1
+    if new_hardware not in list_available_hardware():
+        print(f"uwu mode: error: unknown hardware tier '{new_hardware}'", file=sys.stderr)
+        print(f"Available hardware tiers: {', '.join(list_available_hardware())}")
+        return 1
+
+    # Set active profiles
+    set_active_profiles(new_mode, new_hardware)
+
+    # Regenerate gateway config
+    config_path = generate_gateway_config(new_mode, new_hardware)
+    print(f"Generated gateway config: {config_path}")
+
+    # Validate config
+    valid, output = validate_config(config_path)
+    if not valid:
+        print(f"Config validation failed: {output}", file=sys.stderr)
+        return 1
+
+    # Restart gateway if running
+    from uwu.gateway import gateway_container_running
+
+    if gateway_container_running():
+        print("Restarting gateway container...")
+        stop_gateway_container()
+        success, msg = start_gateway_container(config_path)
+        print(msg)
+        if not success:
+            return 1
+    else:
+        print("Gateway not running. Use 'uwu gateway start' to start it.")
+
+    print(f"Mode: {new_mode}, Hardware: {new_hardware}")
+    return 0
+
+
+def _cmd_gateway(args: argparse.Namespace) -> int:
+    if args.action == "status":
+        status = gateway_status()
+        if args.json:
+            print(json.dumps(status, indent=2))
+        else:
+            print(f"Running: {status['running']}")
+            print(f"Container: {status['container'] or 'N/A'}")
+            print(f"Mode: {status['mode']}")
+            print(f"Hardware: {status['hardware']}")
+            print(
+                f"Config: {status['config_path']} ({'exists' if status['config_exists'] else 'missing'})"
+            )
+            print(f"Endpoint: {status['endpoint'] or 'N/A'}")
+        return 0
+
+    if args.action == "start":
+        mode, hardware = get_active_profiles()
+        config_path = generate_gateway_config(mode, hardware)
+        valid, output = validate_config(config_path)
+        if not valid:
+            print(f"Config validation failed: {output}", file=sys.stderr)
+            return 1
+        success, msg = start_gateway_container(config_path)
+        print(msg)
+        return 0 if success else 1
+
+    if args.action == "stop":
+        success, msg = stop_gateway_container()
+        print(msg)
+        return 0 if success else 1
+
+    if args.action == "config":
+        mode, hardware = get_active_profiles()
+        config_path = generate_gateway_config(mode, hardware)
+        print(config_path.read_text())
+        return 0
+
+    if args.action == "validate":
+        mode, hardware = get_active_profiles()
+        config_path = generate_gateway_config(mode, hardware)
+        valid, output = validate_config(config_path)
+        if valid:
+            print("Config is valid")
+        else:
+            print(f"Config validation failed: {output}", file=sys.stderr)
+        return 0 if valid else 1
+
+    return 1
+
+
+def _cmd_models(args: argparse.Namespace) -> int:
+    if args.action == "list":
+        from uwu.config.profiles import load_hardware_profile
+
+        _mode, hardware = get_active_profiles()
+        hw_profile = load_hardware_profile(hardware)
+        aliases = hw_profile.get("aliases", {})
+        if args.json:
+            print(json.dumps(aliases, indent=2))
+        else:
+            for alias, target in aliases.items():
+                print(f"{alias}: {target['model']} (ctx={target['context']})")
+        return 0
+
+    if args.action == "suggest":
+        # Suggest models based on hardware tier
+        _mode, hardware = get_active_profiles()
+        suggestions = {
+            "vram-6": {
+                "fast": "qwen3-4b-instruct-q4_k_m",
+                "coder": "qwen2.5-coder-7b-instruct-q4_k_m",
+                "embed": "bge-m3",
+            },
+            "vram-12": {
+                "fast": "qwen3-8b-instruct-q4_k_m",
+                "coder": "qwen2.5-coder-14b-instruct-q4_k_m",
+                "heavy": "qwen2.5-14b-instruct-q4_k_m",
+                "embed": "bge-m3",
+                "smart": "deepseek-r1-distill-qwen-14b-q4_k_m",
+            },
+            "vram-24": {
+                "fast": "qwen3-14b-instruct-q4_k_m",
+                "coder": "qwen2.5-coder-32b-instruct-q4_k_m",
+                "heavy": "qwen2.5-32b-instruct-q4_k_m",
+                "embed": "bge-m3",
+                "smart": "deepseek-r1-distill-qwen-32b-q4_k_m",
+            },
+            "cpu-only": {
+                "fast": "qwen3-4b-instruct-q4_k_m",
+                "coder": "qwen2.5-coder-7b-instruct-q4_k_m",
+                "embed": "bge-m3",
+            },
+        }
+        suggested = suggestions.get(hardware, {})
+        if args.json:
+            print(json.dumps(suggested, indent=2))
+        else:
+            for alias, model in suggested.items():
+                print(f"{alias}: {model}")
+        return 0
+
+    if args.action == "pull":
+        if not args.model:
+            print("uwu models pull: error: specify --model", file=sys.stderr)
+            return 1
+        # Use llama-swap's model pull or ollama pull
+        print(f"Pulling model: {args.model}")
+        import subprocess
+
+        try:
+            result = subprocess.run(
+                ["ollama", "pull", args.model], capture_output=True, text=True, timeout=600
+            )
+            print(result.stdout)
+            if result.stderr:
+                print(result.stderr, file=sys.stderr)
+            return result.returncode
+        except FileNotFoundError:
+            print("Error: ollama not found in PATH", file=sys.stderr)
+            return 1
+        except subprocess.TimeoutExpired:
+            print("Pull timed out", file=sys.stderr)
+            return 1
+
+    if args.action == "bench":
+        # Run context-length test and tool-call bench
+        print("Running model benchmarks...")
+        from uwu.models.bench import run_context_test, run_tool_call_bench
+
+        _mode, hardware = get_active_profiles()
+        hw_profile = load_hardware_profile(hardware)
+        aliases = hw_profile.get("aliases", {})
+
+        results = {}
+        for alias in ["fast", "coder"]:
+            if alias in aliases:
+                print(f"\n--- Benchmarking {alias} ({aliases[alias]['model']}) ---")
+                ctx_result = run_context_test(alias, aliases[alias]["context"])
+                results[f"{alias}_context"] = ctx_result
+                tool_result = run_tool_call_bench(alias)
+                results[f"{alias}_tool_call"] = tool_result
+
+        if args.json:
+            print(json.dumps(results, indent=2))
+        else:
+            for name, result in results.items():
+                print(f"{name}: {result}")
+
+        return 0
+
+    return 1
+
+
 def _cmd_stub(name: str, _args: argparse.Namespace) -> int:
     print(f"uwu {name}: not yet implemented (planned {_STUBS[name]}). See PLAN.md.")
     return 0
@@ -61,20 +278,43 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"uwu {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="<command>")
 
+    # doctor
     p_doc = sub.add_parser("doctor", help="Check GPU/RAM/session/disk/Docker; recommend tier+mode")
     p_doc.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     p_doc.add_argument(
         "--verify-local",
         action="store_true",
-        help="Prove the local-mode guarantee (stub until M2)",
+        help="Prove the local-mode guarantee (M2)",
     )
     p_doc.set_defaults(func=_cmd_doctor)
 
+    # init
     p_init = sub.add_parser("init", help="Create .workstation.yaml, AGENTS.md and folders")
     p_init.add_argument("path", nargs="?", default=".", help="Project directory (default: .)")
     p_init.add_argument("--force", action="store_true", help="Overwrite existing files")
     p_init.set_defaults(func=_cmd_init)
 
+    # mode
+    p_mode = sub.add_parser("mode", help="Set active mode (local|hybrid) and/or hardware tier")
+    p_mode.add_argument("--mode", choices=list_available_modes(), help="Set mode")
+    p_mode.add_argument("--hardware", choices=list_available_hardware(), help="Set hardware tier")
+    p_mode.add_argument("--show", action="store_true", help="Show current mode and hardware")
+    p_mode.set_defaults(func=_cmd_mode)
+
+    # gateway
+    p_gateway = sub.add_parser("gateway", help="Manage the model gateway container")
+    p_gateway.add_argument("action", choices=["start", "stop", "status", "config", "validate"])
+    p_gateway.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_gateway.set_defaults(func=_cmd_gateway)
+
+    # models
+    p_models = sub.add_parser("models", help="Manage and benchmark models")
+    p_models.add_argument("action", choices=["list", "suggest", "pull", "bench"])
+    p_models.add_argument("--model", help="Model name for pull action")
+    p_models.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_models.set_defaults(func=_cmd_models)
+
+    # Stubs for future milestones
     for name, milestone in _STUBS.items():
         p = sub.add_parser(name, help=f"Placeholder ({milestone})")
         p.set_defaults(func=lambda a, n=name: _cmd_stub(n, a))

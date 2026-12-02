@@ -9,6 +9,7 @@ from uwu.doctor.core import (
     recommend_tier,
     render_json,
     render_text,
+    verify_local,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "recommend_tier",
     "render_json",
     "render_text",
+    "verify_local",
 ]

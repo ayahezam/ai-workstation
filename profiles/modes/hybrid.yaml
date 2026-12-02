@@ -1,0 +1,18 @@
+kind: mode
+mode: hybrid
+aliases:
+  - fast
+  - coder
+  - heavy
+  - embed
+  - vision
+  - smart
+escalation:
+  - fast
+  - coder
+  - heavy
+  - smart
+cloud:
+  providers:
+    - gemini
+    - groq

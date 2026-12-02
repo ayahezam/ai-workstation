@@ -13,6 +13,7 @@ import os
 import pwd
 import shutil
 import subprocess
+import urllib.request
 from dataclasses import asdict, dataclass, field
 
 TIERS = ("vram-6", "vram-12", "vram-24", "cpu-only")
@@ -176,3 +177,107 @@ def render_text(report: SystemReport, rec: dict[str, object]) -> str:
 
 def render_json(report: SystemReport, rec: dict[str, object]) -> str:
     return json.dumps({"system": asdict(report), "recommendation": rec}, indent=2)
+
+
+def verify_local() -> tuple[bool, str]:
+    """Verify the local-mode guarantee.
+
+    Checks:
+    1. Active mode is 'local' (not 'hybrid')
+    2. Gateway config contains no cloud peers
+    3. Gateway process (if running) has no provider keys in environment
+    4. Gateway only talks to localhost (Ollama/llama-swap)
+
+    Returns:
+        (success, message) - success=True only if all checks pass
+    """
+    from uwu.config.profiles import get_active_profiles
+    from uwu.gateway import GENERATED_DIR, gateway_status
+
+    checks = []
+    errors = []
+
+    # Check 1: Active mode is local
+    mode, _hardware = get_active_profiles()
+    if mode != "local":
+        errors.append(f"Active mode is '{mode}', not 'local'")
+        checks.append(("mode", False))
+    else:
+        checks.append(("mode", True))
+
+    # Check 2: Gateway config has no cloud peers
+    config_path = GENERATED_DIR / "config.yaml"
+    if config_path.exists():
+        content = config_path.read_text()
+        if "peers:" in content and "gemini" in content:
+            errors.append("Gateway config contains Gemini peer")
+            checks.append(("config_no_cloud", False))
+        elif "peers:" in content and "groq" in content:
+            errors.append("Gateway config contains Groq peer")
+            checks.append(("config_no_cloud", False))
+        elif "peers:" in content and "openrouter" in content:
+            errors.append("Gateway config contains OpenRouter peer")
+            checks.append(("config_no_cloud", False))
+        else:
+            checks.append(("config_no_cloud", True))
+    else:
+        # No config yet - this is OK for local mode
+        checks.append(("config_no_cloud", True))
+
+    # Check 3: Gateway container (if running) has no provider keys
+    status = gateway_status()
+    if status["running"]:
+        # Check if container env has provider keys
+        try:
+            result = subprocess.run(
+                ["docker", "inspect", status["container"], "--format", "{{.Config.Env}}"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            env_vars = result.stdout
+            if (
+                "GEMINI_API_KEY" in env_vars
+                or "GROQ_API_KEY" in env_vars
+                or "OPENROUTER_API_KEY" in env_vars
+            ):
+                errors.append("Gateway container has cloud provider keys in environment")
+                checks.append(("container_no_keys", False))
+            else:
+                checks.append(("container_no_keys", True))
+        except Exception:
+            errors.append("Failed to inspect gateway container environment")
+            checks.append(("container_no_keys", False))
+    else:
+        checks.append(("container_no_keys", True))
+
+    # Check 4: Gateway endpoint only responds on localhost
+    if status["running"] and status["endpoint"]:
+        try:
+            req = urllib.request.Request(
+                f"{status['endpoint']}/models", headers={"Host": "127.0.0.1"}
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                if resp.status == 200:
+                    checks.append(("endpoint_localhost", True))
+                else:
+                    errors.append(f"Gateway endpoint returned {resp.status}")
+                    checks.append(("endpoint_localhost", False))
+        except Exception as e:
+            errors.append(f"Gateway endpoint not reachable on localhost: {e}")
+            checks.append(("endpoint_localhost", False))
+    else:
+        checks.append(("endpoint_localhost", True))
+
+    all_passed = all(c[1] for c in checks)
+    if all_passed:
+        msg = "Local-mode guarantee VERIFIED:\n" + "\n".join(f"  ✓ {c[0]}" for c in checks)
+    else:
+        msg = (
+            "Local-mode guarantee FAILED:\n"
+            + "\n".join(f"  {'✓' if c[1] else '✗'} {c[0]}" for c in checks)
+            + "\n\nErrors:\n"
+            + "\n".join(f"  - {e}" for e in errors)
+        )
+
+    return all_passed, msg

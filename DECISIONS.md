@@ -62,16 +62,49 @@ A contract change needs an entry here **and** a major version bump.
   still bound to localhost; container reaches it via host networking. Local-mode
   guarantee unchanged (sanitized env, no cloud backends). Update ARCHITECTURE at M2.
 
-## D8 — Gateway software: open until M2 (M1)
-- Context: human note — LiteLLM was compromised in March and again on
-  21 Oct 2026 (reported; verify at M2). Supply-chain risk is now a first-class
-  criterion.
-- Choice: **defer** gateway selection to M2. Candidates: **LiteLLM**, **llama-swap**,
-  and a **thin custom router**. Evaluate on supply-chain risk (compromise
-  history, release cadence, dependency tree, maintainer count), config fit, and
-  the C1 alias/context requirements. Record result + evidence in `DECISIONS.md`.
-- Consequences: M2 acceptance includes this comparison; no gateway dependency
-  is pinned before then.
+## D8 — Gateway software: llama-swap selected (M2)
+- Context: M1 deferred this choice (D8). Human note: LiteLLM was compromised in March and again on
+  21 Oct 2026. Supply-chain risk is a first-class criterion.
+- Options:
+  1. **LiteLLM** (BerriAI) — Python/Rust, 64k stars, 284 maintainers, weekly releases, 22 core deps
+     + 92 optional, OpenSSF 5.7/10, bus factor 3. **Compromised twice in 2026** (Mar: Trivy dep
+     in CI published v1.82.7/v1.82.8 with credential stealer; Oct 21: org owner GitHub token leaked
+     via internal service, attacker bypassed branch protection, built/signed v1.107.0 from fork).
+     Post-Oct hardening: Trusted Publishing, cosign signing, immutable tags, but attacker was org
+     owner so pipeline controls couldn't stop it. LTS line (1.108) piloted Nov 2026.
+  2. **llama-swap** (mostlygeek) — Go, 6.4k stars, 1 primary maintainer (+9 contributors), ~3.5 day
+     release cadence, **zero runtime dependencies** (single binary), MIT license. No supply-chain
+     incidents reported. Config: one YAML, models as `cmd` + `${PORT}`, aliases via `aliases: []`,
+     peers for cloud providers (OpenRouter, Gemini, Groq), API keys via env. OpenAI-compatible
+     `/v1/chat/completions`, `/v1/embeddings`, `/v1/models`. Web UI at `/ui`. Runs in container
+     easily.
+  3. **Thin custom router** — Python/Go, ~200-500 LOC, stdlib only, routes aliases to Ollama/
+     llama.cpp/ cloud via httpx. Full control, zero supply-chain surface, but we own all bugs,
+     no model-swapping/TTL/health-checks/peers/UI, must implement context-length enforcement,
+     tool-call streaming, alias resolution ourselves.
+- Choice: **llama-swap**.
+- Evidence:
+  - LiteLLM Mar 2026: https://docs.litellm.ai/blog/security-update-march-2026 (v1.82.7/1.82.8
+    malicious, Trivy dep compromise)
+  - LiteLLM Oct 21 2026: https://docs.litellm.ai/blog/security-incident-oct-21-2026 (v1.107.0
+    malicious, org owner token leak, pipeline subverted)
+  - LiteLLM post-Oct changes: https://docs.litellm.ai/blog/security-changes-after-oct-21-2026
+  - llama-swap repo: https://github.com/mostlygeek/llama-swap (Go, zero deps, 6.4k stars)
+  - llama-swap releases: ~3.5 day cadence, v277 Nov 27 2026 (security fix for CSRF)
+  - llama-swap config: aliases, peers (cloud), API keys from env, OpenAI-compatible endpoints
+  - llama-swap Docker: unified image with llama-server, CUDA/Vulkan variants
+- Consequences:
+  - Gateway runs llama-swap in hardened container (D7): host networking, read-only rootfs,
+    non-root, mounts only generated config + keys.
+  - Generated config in `gateway/generated/config.yaml` (git-ignored) from active mode+hardware
+    profiles.
+  - Providers (Gemini, Groq) configured as `peers` in llama-swap config; keys via `${env.KEY}`.
+  - `uwu mode local|hybrid` regenerates config + restarts container.
+  - `uwu gateway start|stop|status` manages the container.
+  - `uwu models list|suggest|pull|bench` works with llama-swap's model management.
+  - Context-length test + tool-call bench via llama-swap's OpenAI-compatible API.
+  - Pin llama-swap version by SHA in `MODULES.md`; release-age cooldown (14 days) applies.
+  - Record version in `MODULES.md` with date.
 
 ## D9 — Supply-chain pinning (M1)
 - Context: human directive. Reproducible, tamper-evident builds.

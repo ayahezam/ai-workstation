@@ -1,0 +1,39 @@
+kind: hardware
+tier: vram-24
+vram_gb: 24
+ram_gb: 64
+aliases:
+  fast:
+    model: qwen3-14b-instruct-q4_k_m
+    context: 16384
+    options:
+      num_gpu: 99
+      temperature: 0.7
+  coder:
+    model: qwen2.5-coder-32b-instruct-q4_k_m
+    context: 16384
+    options:
+      num_gpu: 99
+      temperature: 0.2
+  heavy:
+    model: qwen2.5-32b-instruct-q4_k_m
+    context: 16384
+    options:
+      num_gpu: 99
+      temperature: 0.7
+  embed:
+    model: bge-m3
+    context: 8192
+    options:
+      num_gpu: 0
+  vision:
+    model: llava-qwen2-72b-q4_k_m
+    context: 8192
+    options:
+      num_gpu: 99
+  smart:
+    model: deepseek-r1-distill-qwen-32b-q4_k_m
+    context: 16384
+    options:
+      num_gpu: 99
+      temperature: 0.6

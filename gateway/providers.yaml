@@ -1,0 +1,39 @@
+# Gateway provider configurations (hybrid mode only)
+# Keys are loaded from .env at runtime, never stored here.
+# This file is read by `uwu gateway` to generate the llama-swap config.
+
+gemini:
+  peer_name: "gemini"
+  proxy: "https://generativelanguage.googleapis.com/v1beta/openai"
+  api_key_env: "GEMINI_API_KEY"
+  models:
+    - "gemini-1.5-pro"
+    - "gemini-1.5-flash"
+    - "gemini-2.0-flash-exp"
+  filters:
+    setParams:
+      provider:
+        data_collection: "deny"
+
+groq:
+  peer_name: "groq"
+  proxy: "https://api.groq.com/openai/v1"
+  api_key_env: "GROQ_API_KEY"
+  models:
+    - "llama-3.3-70b-versatile"
+    - "llama-3.1-8b-instant"
+    - "mixtral-8x7b-32768"
+  filters:
+    setParams:
+      provider:
+        data_collection: "deny"
+
+openrouter:
+  peer_name: "openrouter"
+  proxy: "https://openrouter.ai/api/v1"
+  api_key_env: "OPENROUTER_API_KEY"
+  models: []  # Discovered dynamically
+  filters:
+    setParams:
+      provider:
+        data_collection: "deny"

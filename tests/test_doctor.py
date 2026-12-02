@@ -94,10 +94,30 @@ def test_doctor_cli_json(monkeypatch, capsys):
     assert out["system"]["session"] == "wayland"
 
 
-def test_doctor_verify_local_stub(capsys):
+def test_doctor_verify_local(capsys, monkeypatch):
     import uwu.cli as cli
 
-    assert cli.main(["doctor", "--verify-local"]) == 2
+    # Mock get_active_profiles to return local mode
+    monkeypatch.setattr("uwu.config.profiles.get_active_profiles", lambda: ("local", "vram-6"))
+
+    # Mock gateway_status to return not running
+    monkeypatch.setattr(
+        "uwu.gateway.gateway_status",
+        lambda: {"running": False, "container": None, "endpoint": None},
+    )
+
+    # Ensure generated config dir exists but has no config (or local config)
+    import shutil
+
+    from uwu.gateway import GENERATED_DIR
+
+    if GENERATED_DIR.exists():
+        shutil.rmtree(GENERATED_DIR)
+    GENERATED_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Should succeed (exit 0) for local mode with no cloud config
+    assert cli.main(["doctor", "--verify-local"]) == 0
     captured = capsys.readouterr()
-    assert "M2" in captured.err
-    assert captured.out == ""
+    assert "Local-mode guarantee VERIFIED" in captured.out
+    assert "✓ mode" in captured.out
+    assert "✓ config_no_cloud" in captured.out

@@ -6,7 +6,7 @@ maintainers, fallback, last verified date, risk.
 | Module | Implementation | Contracts | License | Last release | Maintainers | Fallback | Last verified | Risk |
 |--------|----------------|-----------|---------|--------------|-------------|----------|---------------|------|
 | CLI `uwu` | Python (hatchling), `src/uwu/` | C1,C3,C4 | Apache-2.0 | — | Orion | — | 2026-12-02 | low |
-| Gateway | LiteLLM proxy (TBD at M2) | C1 | Apache-2.0 | TBD | Orion | llama-swap | — | med (dep churn) |
+| Gateway | llama-swap (Go, v277+) | C1 | MIT | v277 (2026-11-27) | mostlygeek (primary) + 9 contributors | LiteLLM | 2026-12-02 | low (zero deps, no incidents) |
 | workspace server | Python MCP SDK | C2,C4 | Apache-2.0 | — | Orion | — | — | low |
 | shell server | Python MCP SDK | C2,C4,C5 | Apache-2.0 | — | Orion | — | — | med (sandbox escape) |
 | notebook server | nbformat + jupyter_client | C2,C4 | Apache-2.0 | — | Orion | — | — | med |

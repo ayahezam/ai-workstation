@@ -1,0 +1,85 @@
+# llama-swap configuration template
+# This is a Jinja2 template rendered by `uwu mode` / `uwu gateway`
+# into gateway/generated/config.yaml (git-ignored).
+# DO NOT EDIT THE GENERATED FILE DIRECTLY.
+
+models:
+{% for alias, target in hardware_aliases.items() %}
+  {{ alias }}:
+    cmd: "llama-server --port ${PORT} -m {{ target.model }} --ctx-size {{ target.context }}{% if alias == 'embed' %} --embedding{% endif %} {% for k, v in target.options.items() %}--{{ k }} {{ v }} {% endfor %}"
+    name: "{{ alias }}"
+    contextSize: {{ target.context }}
+    aliases:
+      - "{{ alias }}"
+    {% if target.options.get('num_gpu', 0) > 0 %}
+    env:
+      - "CUDA_VISIBLE_DEVICES=0"
+    {% endif %}
+{% endfor %}
+
+# Routing: only one model at a time for vram-6, allow multiple for higher tiers
+routing:
+  router:
+    use: "group"
+    settings:
+      groups:
+        chat:
+          swap: true
+          exclusive: true
+          members: [{% for alias in ['fast', 'coder', 'heavy', 'smart'] %}{% if hardware_aliases.get(alias) %}"{{ alias }}",{% endif %}{% endfor %}]
+        helpers:
+          swap: false
+          exclusive: false
+          members: [{% if hardware_aliases.get('embed') %}"embed",{% endif %}{% if hardware_aliases.get('vision') %}"vision",{% endif %}]
+        always-on:
+          persistent: true
+          swap: false
+          exclusive: false
+          members: []
+
+# Cloud peers (hybrid mode only)
+{% if mode == 'hybrid' %}
+peers:
+  {% for provider_name, provider in providers.items() %}
+  {{ provider.peer_name }}:
+    proxy: "{{ provider.proxy }}"
+    apiKey: "{{ provider.api_key_formatted }}"
+    models:
+      {% for model in provider.models %}
+      - "{{ model }}"
+      {% endfor %}
+    filters:
+      setParams:
+        provider:
+          data_collection: "deny"
+    timeouts:
+      connect: 30
+      keepalive: 30
+      responseHeader: 120
+      tlsHandshake: 10
+      idleConn: 90
+  {% endfor %}
+{% endif %}
+
+# API key for llama-swap itself (optional, can be set via env)
+apiKeys:
+  - "${env.LLAMA_SWAP_KEY}"
+
+# Listen on localhost only (host networking mode)
+listen: "127.0.0.1:4000"
+
+# Health check settings
+healthCheckTimeout: 300
+sendLoadingState: true
+
+# TTL for idle models (seconds)
+globalTTL: 600
+
+# Web UI
+ui:
+  activity:
+    session_id: ["X-Session-ID"]
+
+# Metrics
+metrics:
+  enabled: true

@@ -1,0 +1,13 @@
+kind: mode
+mode: local
+aliases:
+  - fast
+  - coder
+  - heavy
+  - embed
+  - vision
+escalation:
+  - fast
+  - coder
+  - heavy
+cloud: {}

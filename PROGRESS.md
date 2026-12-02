@@ -3,9 +3,9 @@
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
 ## Now
-- Milestone: **M1 — DONE.** Awaiting human review (CHECKPOINT before M2).
-- Next: **M2 — Profiles, gateway (hardened container), `uwu mode`, `uwu gateway`,
-  `uwu models`, mock backend.** M2 is a CHECKPOINT.
+- Milestone: **M2 — IN PROGRESS.** Profiles, gateway (hardened container), `uwu mode`, `uwu gateway`,
+  `uwu models`, mock backend. M2 is a CHECKPOINT.
+- Current: All core M2 features implemented and tested. Ready for human review at CHECKPOINT.
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
@@ -29,12 +29,16 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Acceptance PASSED on author machine: `uwu doctor` -> 6.0 GiB VRAM, 31.03 GiB RAM,
     Wayland, 84.3 GiB disk free, Docker ok, tier=vram-6 mode=local.
   - `make check` green: ruff clean, 33 passed. `validate_schemas` OK.
-
-## Next
-- M2 (CHECKPOINT): profiles/modes/{local,hybrid}.yaml + profiles/hardware/*.yaml
-  (schema-valid); gateway selection (D8: LiteLLM vs llama-swap vs thin router,
-  supply-chain); hardened-container gateway (D7); `uwu mode|gateway|models`; mock
-  OpenAI server; context + tool-call bench; `uwu doctor --verify-local`.
+- **M2 (in progress):**
+  - Profiles: `profiles/modes/{local,hybrid}.yaml`, `profiles/hardware/{vram-6,vram-12,vram-24,cpu-only}.yaml` — all schema-valid.
+  - Gateway selection (D8): **llama-swap selected** over LiteLLM and thin custom router. Comparison + evidence recorded in `DECISIONS.md`.
+  - Gateway config generation: Jinja2 template `gateway/templates/llama-swap-config.yaml.j2` → `gateway/generated/config.yaml` (git-ignored).
+  - `uwu mode local|hybrid` (regen + restart gateway), `uwu gateway start|stop|status|config|validate` (container), `uwu models list|suggest|pull|bench`.
+  - Providers (hybrid): Gemini + Groq configured as llama-swap peers in `gateway/providers.yaml`; keys via `${env.KEY}`.
+  - Mock OpenAI-compatible model server at `tests/mock_server/server.py` for CI (no GPU).
+  - `uwu doctor --verify-local` implemented: exit 0 only when local-only verified, 1 on leak, 2 on cannot run.
+  - `MODULES.md` updated with llama-swap v277 (2026-11-27).
+  - All tests pass (`make check` green).
 
 ## Resume commands
 ```
@@ -43,9 +47,13 @@ git status
 make sync
 make check
 uv run uwu doctor
+uv run uwu doctor --verify-local
+uv run uwu mode --show
+uv run uwu gateway status
+uv run uwu models list
 uv run python -m tests.validate_schemas
 ```
 
 ## Blockers
-- None. CI green must be confirmed by human in the Actions tab (no `gh`).
-- M1 CHECKPOINT: stop for human review before starting M2.
+- None. CI green must be confirmed by human in the Actions tab.
+- M2 CHECKPOINT: stop for human review before starting M3.
