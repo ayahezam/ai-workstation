@@ -3,8 +3,52 @@
 from __future__ import annotations
 
 import json
+import socket
+import threading
+import time
+import urllib.request
+from contextlib import contextmanager
 
 import pytest
+
+
+def _find_free_port() -> int:
+    """Find a free port on localhost."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@contextmanager
+def mock_server(port: int | None = None):
+    """Context manager for running mock OpenAI server."""
+    from http.server import HTTPServer
+
+    from tests.mock_server.server import MockHandler
+
+    if port is None:
+        port = _find_free_port()
+
+    server = HTTPServer(("127.0.0.1", port), MockHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    # Wait for server to be ready
+    for _ in range(50):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=0.5):
+                break
+        except Exception:
+            time.sleep(0.05)
+    else:
+        server.shutdown()
+        raise RuntimeError("Mock server failed to start")
+
+    try:
+        yield f"http://127.0.0.1:{port}"
+    finally:
+        server.shutdown()
+        thread.join(timeout=1)
 
 
 @pytest.mark.integration
@@ -18,7 +62,7 @@ def test_gateway_config_generation():
     content = config_path.read_text()
     assert "ollama" in content
     assert "127.0.0.1:11434" in content
-    assert "qwen3-4b-instruct-q4_k_m" in content
+    assert "qwen3:4b" in content
     assert "gemini" not in content
     assert "groq" not in content
     assert "openrouter" not in content
@@ -39,6 +83,9 @@ def test_gateway_config_generation_hybrid():
     assert "groq" in content
     assert "generativelanguage.googleapis.com" in content
     assert "api.groq.com" in content
+    # API keys should be env var references, not embedded values
+    assert "${{ env.GEMINI_API_KEY }}" in content
+    assert "${{ env.GROQ_API_KEY }}" in content
 
 
 @pytest.mark.integration
@@ -48,9 +95,7 @@ def test_gateway_validate_config():
 
     config_path = generate_gateway_config("local", "vram-6")
     # validate_config should work by running llama-swap in container
-    # This may fail if docker image not available, but shouldn't crash
     valid, output = validate_config(config_path)
-    # We can't assert valid without the image, but should not crash
     assert isinstance(valid, bool)
     assert isinstance(output, str)
 
@@ -92,31 +137,9 @@ def test_verify_local_hybrid_mode_fails():
 @pytest.mark.integration
 def test_mock_server_responses():
     """Test that mock OpenAI server returns expected responses."""
-    import threading
-    import time
-    import urllib.request
-
-    # Start mock server in background
-    from tests.mock_server.server import run_server
-
-    server_ready = threading.Event()
-
-    def run():
-        import tests.mock_server.server as server_module
-
-        server_module.PORT = 4001
-        server_module.HOST = "127.0.0.1"
-        server_ready.set()
-        run_server()
-
-    thread = threading.Thread(target=run, daemon=True)
-    thread.start()
-    server_ready.wait()
-    time.sleep(0.5)  # Give server time to start
-
-    try:
+    with mock_server() as base_url:
         # Test /v1/models
-        req = urllib.request.Request("http://127.0.0.1:4001/v1/models")
+        req = urllib.request.Request(f"{base_url}/v1/models")
         with urllib.request.urlopen(req, timeout=5) as resp:
             assert resp.status == 200
             data = json.loads(resp.read().decode())
@@ -131,7 +154,7 @@ def test_mock_server_responses():
             }
         ).encode()
         req = urllib.request.Request(
-            "http://127.0.0.1:4001/v1/chat/completions",
+            f"{base_url}/v1/chat/completions",
             data=payload,
             headers={"Content-Type": "application/json"},
         )
@@ -150,7 +173,7 @@ def test_mock_server_responses():
             }
         ).encode()
         req = urllib.request.Request(
-            "http://127.0.0.1:4001/v1/chat/completions",
+            f"{base_url}/v1/chat/completions",
             data=payload,
             headers={"Content-Type": "application/json"},
         )
@@ -158,7 +181,6 @@ def test_mock_server_responses():
             assert resp.status == 200
             data = json.loads(resp.read().decode())
             assert "choices" in data
-            # Should have tool call
             assert "tool_calls" in data["choices"][0]["message"]
 
         # Test /v1/embeddings
@@ -169,7 +191,7 @@ def test_mock_server_responses():
             }
         ).encode()
         req = urllib.request.Request(
-            "http://127.0.0.1:4001/v1/embeddings",
+            f"{base_url}/v1/embeddings",
             data=payload,
             headers={"Content-Type": "application/json"},
         )
@@ -179,48 +201,35 @@ def test_mock_server_responses():
             assert "data" in data
             assert len(data["data"]) > 0
 
-    finally:
-        pass  # Server runs in daemon thread
-
 
 @pytest.mark.integration
 def test_models_bench_context():
-    """Test context-length benchmark runs."""
-    # This requires a running gateway - skip if not available
-    # For now just test the function doesn't crash with mock
-    import os
-
+    """Test context-length benchmark runs with mock server."""
     from uwu.models.bench import run_context_test
 
-    os.environ["UWU_GATEWAY_URL"] = "http://127.0.0.1:4001/v1"
+    with mock_server() as base_url:
+        import os
 
-    # Start mock server
-    import threading
-    import time
+        os.environ["UWU_GATEWAY_URL"] = f"{base_url}/v1"
 
-    from tests.mock_server.server import run_server
-
-    server_ready = threading.Event()
-
-    def run():
-        import tests.mock_server.server as server_module
-
-        server_module.PORT = 4001
-        server_module.HOST = "127.0.0.1"
-        server_ready.set()
-        run_server()
-
-    thread = threading.Thread(target=run, daemon=True)
-    thread.start()
-    server_ready.wait()
-    time.sleep(0.5)
-
-    try:
         result = run_context_test("test-model", 4096)
         assert "success" in result
         assert "latency_ms" in result
-    finally:
-        pass
+
+
+@pytest.mark.integration
+def test_models_bench_tool_call():
+    """Test tool-call benchmark runs with mock server."""
+    from uwu.models.bench import run_tool_call_bench
+
+    with mock_server() as base_url:
+        import os
+
+        os.environ["UWU_GATEWAY_URL"] = f"{base_url}/v1"
+
+        result = run_tool_call_bench("test-model")
+        assert "success" in result
+        assert "latency_ms" in result
 
 
 if __name__ == "__main__":

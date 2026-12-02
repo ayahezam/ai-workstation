@@ -290,11 +290,11 @@ def verify_local() -> tuple[bool, str]:
                     else:
                         checks.append(("effective_config_no_cloud", True))
                 else:
-                    # If /config endpoint not available, fall back to generated config check
-                    checks.append(("effective_config_no_cloud", True))
-        except Exception:
-            # If we can't fetch effective config, fall back to generated config check
-            checks.append(("effective_config_no_cloud", True))
+                    errors.append(f"Gateway /config endpoint returned {resp.status}")
+                    checks.append(("effective_config_no_cloud", False))
+        except Exception as e:
+            errors.append(f"Could not fetch gateway effective config: {e}")
+            checks.append(("effective_config_no_cloud", False))
     else:
         checks.append(("effective_config_no_cloud", True))
 

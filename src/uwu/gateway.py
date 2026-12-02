@@ -63,17 +63,13 @@ def generate_gateway_config(mode: str | None = None, hardware: str | None = None
     hardware_profile = load_hardware_profile(hardware)
     providers = _load_providers() if mode == "hybrid" else {}
 
-    # Load .env for provider keys
-    env_vars = _load_env_file()
-
-    # Pre-format provider apiKeys for template
+    # Pre-format provider apiKeys for template (use env var references, not values)
     formatted_providers = {}
     for name, provider in providers.items():
         formatted_providers[name] = dict(provider)
         key_env = provider["api_key_env"]
-        key_value = env_vars.get(key_env) or os.environ.get(key_env, "")
-        # Embed actual key value in generated config (only for local use, git-ignored)
-        formatted_providers[name]["api_key_formatted"] = key_value
+        # Use environment variable reference - actual value loaded at container runtime
+        formatted_providers[name]["api_key_formatted"] = f"${{env.{key_env}}}"
 
     # Prepare template context
     context = {
@@ -114,7 +110,7 @@ def validate_config(config_path: Path) -> tuple[bool, str]:
                 "--rm",
                 "-v",
                 f"{config_path}:/config.yaml:ro",
-                "ghcr.io/mostlygeek/llama-swap:v277",
+                "ghcr.io/mostlygeek/llama-swap:cpu",
                 "-config",
                 "/config.yaml",
                 "-validate",
@@ -160,6 +156,13 @@ def _get_gpu_flags(hardware: str) -> list[str]:
     if hardware.startswith("vram-"):
         return ["--gpus", "all"]
     return []
+
+
+def _get_container_image(hardware: str) -> str:
+    """Get the appropriate llama-swap container image for hardware tier."""
+    if hardware.startswith("vram-"):
+        return "ghcr.io/mostlygeek/llama-swap:unified-cuda13"
+    return "ghcr.io/mostlygeek/llama-swap:cpu"
 
 
 def start_gateway_container(config_path: Path, hardware: str | None = None) -> tuple[bool, str]:
@@ -213,7 +216,7 @@ def start_gateway_container(config_path: Path, hardware: str | None = None) -> t
 
     cmd.extend(
         [
-            "ghcr.io/mostlygeek/llama-swap:v277",  # Pinned version
+            _get_container_image(hardware),  # Hardware-appropriate image
             "-config",
             "/config.yaml",
         ]

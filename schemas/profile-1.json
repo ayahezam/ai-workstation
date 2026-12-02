@@ -72,6 +72,7 @@
       "required": ["model"],
       "properties": {
         "model": { "type": "string", "description": "Candidate model tag; verified to exist before use." },
+        "ollama_tag": { "type": "string", "description": "Ollama-compatible model tag for local inference." },
         "context": { "type": "integer", "minimum": 1, "description": "Context length for this alias (C1, verified near the limit)." },
         "options": { "type": "object", "description": "Backend-specific options (e.g. temperature, num_gpu)." }
       }

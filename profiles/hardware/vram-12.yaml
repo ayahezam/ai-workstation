@@ -4,35 +4,41 @@ vram_gb: 12
 ram_gb: 32
 aliases:
   fast:
-    model: qwen3-8b-instruct-q4_k_m
+    model: qwen3:8b
+    ollama_tag: qwen3:8b
     context: 8192
     options:
       num_gpu: 99
       temperature: 0.7
   coder:
-    model: qwen2.5-coder-14b-instruct-q4_k_m
+    model: qwen2.5-coder:14b
+    ollama_tag: qwen2.5-coder:14b
     context: 8192
     options:
       num_gpu: 99
       temperature: 0.2
   heavy:
-    model: qwen2.5-14b-instruct-q4_k_m
+    model: qwen2.5:14b
+    ollama_tag: qwen2.5:14b
     context: 8192
     options:
       num_gpu: 99
       temperature: 0.7
   embed:
     model: bge-m3
+    ollama_tag: bge-m3
     context: 8192
     options:
       num_gpu: 0
   vision:
-    model: llava-qwen2-7b-q4_k_m
+    model: llava:7b
+    ollama_tag: llava:7b
     context: 4096
     options:
       num_gpu: 99
   smart:
-    model: deepseek-r1-distill-qwen-14b-q4_k_m
+    model: deepseek-r1:14b
+    ollama_tag: deepseek-r1:14b
     context: 8192
     options:
       num_gpu: 99

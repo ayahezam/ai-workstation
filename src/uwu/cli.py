@@ -176,35 +176,36 @@ def _cmd_models(args: argparse.Namespace) -> int:
             print(json.dumps(aliases, indent=2))
         else:
             for alias, target in aliases.items():
-                print(f"{alias}: {target['model']} (ctx={target['context']})")
+                ollama_tag = target.get("ollama_tag", target["model"])
+                print(f"{alias}: {target['model']} (ollama: {ollama_tag}, ctx={target['context']})")
         return 0
 
     if args.action == "suggest":
-        # Suggest models based on hardware tier
+        # Suggest models based on hardware tier (Ollama tags)
         _mode, hardware = get_active_profiles()
         suggestions = {
             "vram-6": {
-                "fast": "qwen3-4b-instruct-q4_k_m",
-                "coder": "qwen2.5-coder-7b-instruct-q4_k_m",
+                "fast": "qwen3:4b",
+                "coder": "qwen2.5-coder:7b",
                 "embed": "bge-m3",
             },
             "vram-12": {
-                "fast": "qwen3-8b-instruct-q4_k_m",
-                "coder": "qwen2.5-coder-14b-instruct-q4_k_m",
-                "heavy": "qwen2.5-14b-instruct-q4_k_m",
+                "fast": "qwen3:8b",
+                "coder": "qwen2.5-coder:14b",
+                "heavy": "qwen2.5:14b",
                 "embed": "bge-m3",
-                "smart": "deepseek-r1-distill-qwen-14b-q4_k_m",
+                "smart": "deepseek-r1:14b",
             },
             "vram-24": {
-                "fast": "qwen3-14b-instruct-q4_k_m",
-                "coder": "qwen2.5-coder-32b-instruct-q4_k_m",
-                "heavy": "qwen2.5-32b-instruct-q4_k_m",
+                "fast": "qwen3:14b",
+                "coder": "qwen2.5-coder:32b",
+                "heavy": "qwen2.5:32b",
                 "embed": "bge-m3",
-                "smart": "deepseek-r1-distill-qwen-32b-q4_k_m",
+                "smart": "deepseek-r1:32b",
             },
             "cpu-only": {
-                "fast": "qwen3-4b-instruct-q4_k_m",
-                "coder": "qwen2.5-coder-7b-instruct-q4_k_m",
+                "fast": "qwen3:4b",
+                "coder": "qwen2.5-coder:7b",
                 "embed": "bge-m3",
             },
         }

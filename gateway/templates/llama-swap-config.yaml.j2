@@ -9,7 +9,7 @@ peers:
     proxy: "http://127.0.0.1:11434/v1"
     models:
       {% for alias, target in hardware_aliases.items() %}
-      - "{{ target.model }}"
+      - "{{ target.ollama_tag }}"
       {% endfor %}
     filters:
       setParams:
@@ -24,10 +24,10 @@ peers:
 
 # Cloud peers (hybrid mode only)
 {% if mode == 'hybrid' %}
-  {% for provider_name, provider in providers.items() %}
+{% for provider_name, provider in providers.items() -%}
   {{ provider.peer_name }}:
     proxy: "{{ provider.proxy }}"
-    apiKey: "{{ provider.api_key_formatted }}"
+    apiKey: "{{ '${{ env.' + provider.api_key_env + ' }}' }}"
     models:
       {% for model in provider.models %}
       - "{{ model }}"
@@ -42,7 +42,7 @@ peers:
       responseHeader: 120
       tlsHandshake: 10
       idleConn: 90
-  {% endfor %}
+{% endfor %}
 {% endif %}
 
 # API key for llama-swap itself (optional, can be set via env)
