@@ -43,11 +43,11 @@ peers:
       tlsHandshake: 10
       idleConn: 90
 {% endfor %}
-{% endif %}
 
 # API key for llama-swap itself (optional, can be set via env)
 apiKeys:
   - "${env.LLAMA_SWAP_KEY}"
+{% endif %}
 
 # Listen on localhost only (host networking mode)
 listen: "127.0.0.1:4000"

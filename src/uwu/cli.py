@@ -28,10 +28,17 @@ from uwu.gateway import (
     validate_config,
 )
 from uwu.init import init_project
+from uwu.mcp import (
+    mcp_add,
+    mcp_list,
+    mcp_logs,
+    mcp_remove,
+    mcp_start,
+    mcp_stop,
+)
+from uwu.sandbox import run_sandbox
 
 _STUBS = {
-    "sandbox": "M3",
-    "mcp": "M3",
     "eval": "M7",
     "report": "M7",
 }
@@ -269,6 +276,139 @@ def _cmd_models(args: argparse.Namespace) -> int:
     return 1
 
 
+def _cmd_sandbox(args: argparse.Namespace) -> int:
+    if args.action == "run":
+        if not args.code:
+            print("uwu sandbox run: error: specify --code or -c", file=sys.stderr)
+            return 1
+
+        # Parse env vars
+        env_dict = {}
+        for e in args.env:
+            if "=" in e:
+                key, value = e.split("=", 1)
+                env_dict[key] = value
+
+        exit_code, stdout, stderr = run_sandbox(
+            code=args.code,
+            lang=args.lang,
+            cpus=args.cpus,
+            mem_gb=args.mem,
+            net=args.net,
+            allow_write=args.allow_write,
+            env=env_dict,
+            timeout=args.timeout,
+        )
+
+        if stdout:
+            print(stdout, end="")
+        if stderr:
+            print(stderr, file=sys.stderr)
+        return exit_code
+
+    if args.action == "config":
+        from uwu.sandbox import get_sandbox_config
+
+        config = get_sandbox_config()
+        if args.json:
+            print(json.dumps(config, indent=2))
+        else:
+            for key, value in config.items():
+                print(f"{key}: {value}")
+        return 0
+
+    return 1
+
+
+def _cmd_mcp(args: argparse.Namespace) -> int:
+    # Parse env vars
+    env_dict = {}
+    for e in args.env:
+        if "=" in e:
+            key, value = e.split("=", 1)
+            env_dict[key] = value
+
+    # Parse args string
+    args_list = []
+    if args.args:
+        import shlex
+
+        args_list = shlex.split(args.args)
+
+    if args.action == "add":
+        if not args.name or not args.cmd:
+            print("uwu mcp add: error: specify NAME and --cmd", file=sys.stderr)
+            return 1
+
+        success, msg = mcp_add(
+            name=args.name,
+            cmd=args.cmd,
+            args=args_list,
+            env=env_dict,
+            lang=args.lang,
+            cpus=args.cpus,
+            mem_gb=args.mem,
+            net=args.net,
+            allow_write=args.allow_write,
+        )
+        print(msg)
+        return 0 if success else 1
+
+    if args.action == "remove":
+        if not args.name:
+            print("uwu mcp remove: error: specify NAME", file=sys.stderr)
+            return 1
+
+        success, msg = mcp_remove(args.name)
+        print(msg)
+        return 0 if success else 1
+
+    if args.action == "list":
+        servers = mcp_list()
+        if args.json:
+            print(json.dumps(servers, indent=2))
+        else:
+            if not servers:
+                print("No MCP servers configured")
+            else:
+                for name, server in servers.items():
+                    status = "running" if server.get("running") else "stopped"
+                    print(f"{name} [{status}]: {server['cmd']} {' '.join(server.get('args', []))}")
+        return 0
+
+    if args.action == "start":
+        if not args.name:
+            print("uwu mcp start: error: specify NAME", file=sys.stderr)
+            return 1
+
+        success, msg = mcp_start(args.name)
+        print(msg)
+        return 0 if success else 1
+
+    if args.action == "stop":
+        if not args.name:
+            print("uwu mcp stop: error: specify NAME", file=sys.stderr)
+            return 1
+
+        success, msg = mcp_stop(args.name)
+        print(msg)
+        return 0 if success else 1
+
+    if args.action == "logs":
+        if not args.name:
+            print("uwu mcp logs: error: specify NAME", file=sys.stderr)
+            return 1
+
+        success, msg = mcp_logs(args.name, lines=args.lines)
+        if success:
+            print(msg)
+        else:
+            print(msg, file=sys.stderr)
+        return 0 if success else 1
+
+    return 1
+
+
 def _cmd_stub(name: str, _args: argparse.Namespace) -> int:
     print(f"uwu {name}: not yet implemented (planned {_STUBS[name]}). See PLAN.md.")
     return 0
@@ -314,6 +454,44 @@ def build_parser() -> argparse.ArgumentParser:
     p_models.add_argument("--model", help="Model name for pull action")
     p_models.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     p_models.set_defaults(func=_cmd_models)
+
+    # sandbox
+    p_sandbox = sub.add_parser("sandbox", help="Ephemeral containers for code execution")
+    p_sandbox.add_argument("action", choices=["run", "config"])
+    p_sandbox.add_argument("-c", "--code", help="Code to execute (for run action)")
+    p_sandbox.add_argument("--lang", choices=["python", "node", "bash"], help="Language runtime")
+    p_sandbox.add_argument("--cpus", type=float, help="CPU cores limit")
+    p_sandbox.add_argument("--mem", type=float, help="Memory limit in GB")
+    p_sandbox.add_argument("--net", choices=["none", "host", "bridge"], help="Network mode")
+    p_sandbox.add_argument(
+        "--allow-write", action="append", default=[], help="Bind mount paths for writing"
+    )
+    p_sandbox.add_argument(
+        "--env", action="append", default=[], help="Environment variables (KEY=VAL)"
+    )
+    p_sandbox.add_argument("--timeout", type=int, default=60, help="Execution timeout in seconds")
+    p_sandbox.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_sandbox.set_defaults(func=_cmd_sandbox)
+
+    # mcp
+    p_mcp = sub.add_parser("mcp", help="MCP server management")
+    p_mcp.add_argument("action", choices=["add", "remove", "list", "start", "stop", "logs"])
+    p_mcp.add_argument("name", nargs="?", help="Server name")
+    p_mcp.add_argument("--cmd", help="Command to start the server (for add)")
+    p_mcp.add_argument(
+        "--args", help="Arguments for the command (space-separated, quote if needed)"
+    )
+    p_mcp.add_argument("--env", action="append", default=[], help="Environment variables (KEY=VAL)")
+    p_mcp.add_argument("--lang", choices=["python", "node", "bash"], help="Language runtime")
+    p_mcp.add_argument("--cpus", type=float, help="CPU cores limit")
+    p_mcp.add_argument("--mem", type=float, help="Memory limit in GB")
+    p_mcp.add_argument("--net", choices=["none", "host", "bridge"], help="Network mode")
+    p_mcp.add_argument(
+        "--allow-write", action="append", default=[], help="Bind mount paths for writing"
+    )
+    p_mcp.add_argument("--lines", type=int, default=100, help="Number of log lines to show")
+    p_mcp.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_mcp.set_defaults(func=_cmd_mcp)
 
     # Stubs for future milestones
     for name, milestone in _STUBS.items():

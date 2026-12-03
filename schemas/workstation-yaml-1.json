@@ -31,6 +31,111 @@
         "items": { "type": "string" }
       },
       "default": {}
+    },
+    "sandbox": {
+      "type": "object",
+      "description": "Sandbox container defaults for ephemeral code execution.",
+      "additionalProperties": false,
+      "properties": {
+        "default_lang": {
+          "type": "string",
+          "enum": ["python", "node", "bash"],
+          "default": "python",
+          "description": "Default language for sandbox runs."
+        },
+        "default_cpus": {
+          "type": "number",
+          "default": 2,
+          "description": "Default CPU cores for sandbox containers."
+        },
+        "default_mem_gb": {
+          "type": "number",
+          "default": 4,
+          "description": "Default memory limit in GB for sandbox containers."
+        },
+        "default_net": {
+          "type": "string",
+          "enum": ["none", "host", "bridge"],
+          "default": "none",
+          "description": "Default network mode for sandbox containers."
+        },
+        "allow_write": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "description": "Default bind mounts allowed for writing (relative to workspace_root)."
+        },
+        "default_env": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "default": {},
+          "description": "Default environment variables for sandbox containers."
+        }
+      },
+      "default": {}
+    },
+    "mcp": {
+      "type": "object",
+      "description": "MCP server definitions managed by `uwu mcp`.",
+      "additionalProperties": false,
+      "properties": {
+        "servers": {
+          "type": "object",
+          "description": "Map of server name to server configuration.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "type": "string",
+                "description": "Command to start the MCP server."
+              },
+              "args": {
+                "type": "array",
+                "items": { "type": "string" },
+                "default": [],
+                "description": "Arguments for the command."
+              },
+              "env": {
+                "type": "object",
+                "additionalProperties": { "type": "string" },
+                "default": {},
+                "description": "Environment variables for the server."
+              },
+              "lang": {
+                "type": "string",
+                "enum": ["python", "node", "bash"],
+                "default": "python",
+                "description": "Language/runtime for the sandbox container."
+              },
+              "cpus": {
+                "type": "number",
+                "default": 1,
+                "description": "CPU cores for the server sandbox."
+              },
+              "mem_gb": {
+                "type": "number",
+                "default": 2,
+                "description": "Memory limit in GB for the server sandbox."
+              },
+              "net": {
+                "type": "string",
+                "enum": ["none", "host", "bridge"],
+                "default": "none",
+                "description": "Network mode for the server sandbox."
+              },
+              "allow_write": {
+                "type": "array",
+                "items": { "type": "string" },
+                "default": [],
+                "description": "Bind mounts allowed for writing (relative to workspace_root)."
+              }
+            },
+            "required": ["cmd"]
+          }
+        }
+      },
+      "default": {}
     }
   }
 }
