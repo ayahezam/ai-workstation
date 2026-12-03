@@ -37,6 +37,10 @@ jobs:
       - uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081 # v5
       - name: install
         run: uv sync --extra dev
+      - name: verify docker
+        run: |
+          docker version
+          docker info
       - name: pull docker images
         run: |
           docker pull python:3.12-slim
@@ -44,7 +48,7 @@ jobs:
           docker pull ubuntu:24.04
           docker pull ghcr.io/mostlygeek/llama-swap:cpu
       - name: pytest (integration)
-        run: env -u PYTHONPATH uv run pytest -m "integration"
+        run: env -u PYTHONPATH uv run pytest -m "integration" -v
 
   schema:
     runs-on: ubuntu-latest
