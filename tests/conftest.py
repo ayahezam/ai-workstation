@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from uwu.config.profiles import ACTIVE_PROFILE_FILE, get_active_profiles, set_active_profiles
+from uwu.config.profiles import ACTIVE_PROFILE_FILE, set_active_profiles
 
 
 @pytest.fixture(autouse=True)
