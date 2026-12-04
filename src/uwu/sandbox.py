@@ -9,6 +9,20 @@ from pathlib import Path
 from typing import Any
 
 
+def container_user() -> str:
+    """Return the host UID:GID for container --user.
+
+    Bind-mounted host files are owned by the host user; running the container as
+    that same UID:GID keeps them writable while preserving non-root hardening.
+    Falls back to 1000:1000 when the host is root.
+    """
+    uid = getattr(os, "getuid", lambda: 1000)()
+    gid = getattr(os, "getgid", lambda: 1000)()
+    if uid == 0:
+        uid, gid = 1000, 1000
+    return f"{uid}:{gid}"
+
+
 def _repo_root() -> Path:
     """Find the repository root."""
     cwd = Path.cwd()
@@ -121,7 +135,7 @@ def run_sandbox(
         container_name,
         "--read-only",
         "--user",
-        "1000:1000",
+        container_user(),
         "--security-opt",
         "no-new-privileges:true",
         "--cap-drop",

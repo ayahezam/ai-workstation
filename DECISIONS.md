@@ -155,3 +155,23 @@ A contract change needs an entry here **and** a major version bump.
 - Consequences: the stub can no longer be mistaken for a passing check; the test
   asserts the nonzero contract. Docker **daemon reachability** (vs. CLI install)
   is deferred to M3 (sandbox territory), not M1.
+
+## D14 — Sandbox/MCP containers run as host UID:GID (M3)
+- Context: CI `integration` job failed `test_sandbox_run_with_allow_write`
+  (`assert 1 == 0`). `run_sandbox` pre-creates the `allow_write` file on the host
+  (`src.touch()`), then runs the container with a hardcoded `--user 1000:1000`.
+  On the GitHub runner the file is owned by uid/gid 1001 (mode 0644), so uid 1000
+  is neither owner nor group and `open(path, 'w')` raises `PermissionError`
+  (exit 1). Passed locally only because the author's host uid is 1000.
+- Options: (a) run as host UID:GID, fallback 1000:1000 if root; (b) keep
+  1000:1000 and `chmod 0666` the allow_write file.
+- Choice: **(a) host UID:GID** via `container_user()` in `sandbox.py`, used by
+  both `sandbox.run_sandbox` and `mcp.mcp_start`. Chosen over (b) to avoid a
+  world-writable file; bind-mounted host files stay writable by their owner on
+  any host (CI 1001, dev 1000).
+- Consequences: all other hardening unchanged (`--read-only`, `--cap-drop ALL`,
+  `no-new-privileges`, `--network none`, resource limits, tmpfs); C5 "non-root"
+  holds for the normal non-root host. Root host (uid 0) falls back to 1000:1000
+  (a root-owned allow_write file would then be unwritable — out of scope, project
+  targets non-root Linux). `gateway.py` keeps `1000:1000` (read-only config
+  mount, no host writes). No contract version bump (additive, C5 unchanged).

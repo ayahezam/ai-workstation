@@ -8,6 +8,8 @@ from typing import Any
 
 import yaml
 
+from uwu.sandbox import container_user
+
 
 def _load_workstation_config(project_root: Path) -> dict[str, Any]:
     """Load .workstation.yaml from project root."""
@@ -181,7 +183,7 @@ def mcp_start(
         container_name,
         "--read-only",
         "--user",
-        "1000:1000",
+        container_user(),
         "--security-opt",
         "no-new-privileges:true",
         "--cap-drop",

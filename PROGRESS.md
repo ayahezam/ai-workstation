@@ -3,8 +3,10 @@
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
 ## Now
-- Milestone: **M2 — DONE.** All core M2 features implemented, tested, committed, pushed, and tagged (v0.1.0-M2). CI green.
-- Next: Human review at CHECKPOINT before starting M3.
+- Milestone: **M3 — implemented** (sandbox + MCP, commit `1d02df4`). CI `integration`
+  job was red on `test_sandbox_run_with_allow_write` (uid mismatch on allow_write
+  bind mount); fixed by running containers as host UID:GID (D14).
+- Next: confirm CI green, then M3 CHECKPOINT / human review (G1 from Kilo).
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
@@ -39,6 +41,12 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Integration tests: `tests/test_gateway.py` covers config generation, validation, verify_local, mock server.
   - `MODULES.md` updated with llama-swap v277 (2026-11-27).
   - Commit `23f46f6`, tag `v0.1.0-M2` pushed. CI green.
+- **M3 (in progress):**
+  - `src/uwu/sandbox.py` (ephemeral hardened containers: Python/Node/Bash) +
+    `src/uwu/mcp.py` (server lifecycle); `uwu sandbox`/`uwu mcp` wired in CLI.
+  - Schemas/templates extended with `sandbox`/`mcp` sections; tests added.
+  - CI fix (D14): containers run as host UID:GID (`container_user()`) so
+    `allow_write` bind mounts are writable on CI (runner uid 1001) and locally.
 
 ## Resume commands (for M3)
 ```
@@ -55,5 +63,6 @@ uv run python -m tests.validate_schemas
 ```
 
 ## Blockers
-- None. CI green confirmed via `gh run list`.
-- M2 CHECKPOINT: stop for human review before starting M3.
+- CI `integration` job red on `test_sandbox_run_with_allow_write` — fix applied
+  (D14), pending CI confirmation via `gh run list`.
+- M2 CHECKPOINT done; M3 CHECKPOINT: stop for human review (G1) before M4.
