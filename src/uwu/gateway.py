@@ -117,7 +117,7 @@ def validate_config(config_path: Path) -> tuple[bool, str]:
             ],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=60,
         )
         return result.returncode == 0, result.stdout + result.stderr
     except FileNotFoundError:
