@@ -5,8 +5,9 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 ## Now
 - Milestone: **M3 — implemented** (sandbox + MCP, commit `1d02df4`). CI `integration`
   job was red on `test_sandbox_run_with_allow_write` (uid mismatch on allow_write
-  bind mount); fixed by running containers as host UID:GID (D14).
-- Next: confirm CI green, then M3 CHECKPOINT / human review (G1 from Kilo).
+  bind mount); fixed by running containers as host UID:GID (D14, commit `f3b2e87`).
+  **CI green** (run `47433428412`).
+- Next: M3 CHECKPOINT / human review (G1 from Kilo) before M4.
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
@@ -63,6 +64,5 @@ uv run python -m tests.validate_schemas
 ```
 
 ## Blockers
-- CI `integration` job red on `test_sandbox_run_with_allow_write` — fix applied
-  (D14), pending CI confirmation via `gh run list`.
-- M2 CHECKPOINT done; M3 CHECKPOINT: stop for human review (G1) before M4.
+- None. CI green confirmed (run `47433428412`).
+- M3 CHECKPOINT: stop for human review (G1 from Kilo) before starting M4.
