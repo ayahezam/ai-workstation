@@ -29,7 +29,16 @@ class BenchResult:
         }
 
 
-GATEWAY_URL = os.environ.get("UWU_GATEWAY_URL", "http://127.0.0.1:4000/v1")
+DEFAULT_GATEWAY_URL = "http://127.0.0.1:4000/v1"
+
+
+def _gateway_url() -> str:
+    """Resolve the gateway base URL on every call.
+
+    Read ``UWU_GATEWAY_URL`` at call time (not import time) so tests and callers
+    can point the bench at a different endpoint after import.
+    """
+    return os.environ.get("UWU_GATEWAY_URL", DEFAULT_GATEWAY_URL)
 
 
 def _chat_completion(
@@ -53,7 +62,7 @@ def _chat_completion(
 
     data = json.dumps(payload).encode()
     req = urllib.request.Request(
-        f"{GATEWAY_URL}/chat/completions",
+        f"{_gateway_url()}/chat/completions",
         data=data,
         headers={"Content-Type": "application/json"},
     )
