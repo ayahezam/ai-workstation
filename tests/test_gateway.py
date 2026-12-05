@@ -204,7 +204,7 @@ def test_mock_server_responses():
 
 @pytest.mark.integration
 def test_models_bench_context():
-    """Test context-length benchmark runs with mock server."""
+    """Test context-length benchmark runs against the mock server."""
     from uwu.models.bench import run_context_test
 
     with mock_server() as base_url:
@@ -213,13 +213,15 @@ def test_models_bench_context():
         os.environ["UWU_GATEWAY_URL"] = f"{base_url}/v1"
 
         result = run_context_test("test-model", 4096)
-        assert "success" in result
-        assert "latency_ms" in result
+        assert result["success"] is True
+        assert result["latency_ms"] is not None
+        assert result["tokens"] is not None and result["tokens"] > 0
+        assert result["error"] is None
 
 
 @pytest.mark.integration
 def test_models_bench_tool_call():
-    """Test tool-call benchmark runs with mock server."""
+    """Test tool-call benchmark returns a valid get_weather call with a location."""
     from uwu.models.bench import run_tool_call_bench
 
     with mock_server() as base_url:
@@ -228,8 +230,15 @@ def test_models_bench_tool_call():
         os.environ["UWU_GATEWAY_URL"] = f"{base_url}/v1"
 
         result = run_tool_call_bench("test-model")
-        assert "success" in result
-        assert "latency_ms" in result
+        assert result["success"] is True
+        assert result["latency_ms"] is not None
+        assert result["tokens"] is not None and result["tokens"] > 0
+        assert result["error"] is None
+        call = result["tool_call"]
+        assert call is not None
+        assert call["name"] == "get_weather"
+        assert isinstance(call["arguments"], dict)
+        assert "location" in call["arguments"]
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ class BenchResult:
     latency_ms: float | None = None
     tokens: int | None = None
     error: str | None = None
+    tool_call: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -26,6 +27,7 @@ class BenchResult:
             "latency_ms": self.latency_ms,
             "tokens": self.tokens,
             "error": self.error,
+            "tool_call": self.tool_call,
         }
 
 
@@ -184,20 +186,27 @@ def run_tool_call_bench(alias: str) -> dict[str, Any]:
 
     # Check if model made a valid tool call
     test_success = len(tool_calls) > 0
+    parsed_call: dict[str, Any] | None = None
     if test_success:
         tc = tool_calls[0]
         if tc.get("type") != "function":
             test_success = False
         else:
             func = tc.get("function", {})
+            raw_args = func.get("arguments", "{}")
+            try:
+                args = json.loads(raw_args)
+            except json.JSONDecodeError:
+                args = None
+                test_success = False
+            if args is not None and "location" not in args:
+                test_success = False
             if func.get("name") != "get_weather":
                 test_success = False
-            try:
-                args = json.loads(func.get("arguments", "{}"))
-                if "location" not in args:
-                    test_success = False
-            except json.JSONDecodeError:
-                test_success = False
+            parsed_call = {
+                "name": func.get("name"),
+                "arguments": args if args is not None else raw_args,
+            }
 
     return BenchResult(
         alias=alias,
@@ -206,6 +215,7 @@ def run_tool_call_bench(alias: str) -> dict[str, Any]:
         latency_ms=latency,
         tokens=total_tokens,
         error=None if test_success else "No valid tool call in response",
+        tool_call=parsed_call,
     ).to_dict()
 
 
