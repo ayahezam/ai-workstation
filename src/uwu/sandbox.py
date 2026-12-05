@@ -8,15 +8,12 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-OUTPUT_CAP = 8192
+from uwu.evidence import OUTPUT_CAP, cap_output
 
 
 def truncate_output(text: str, cap: int = OUTPUT_CAP, full_log_path: str | None = None) -> str:
-    """Truncate text to cap chars, appending a marker with full-log path."""
-    if len(text) <= cap:
-        return text
-    marker = "\n...[truncated; full output: " + (full_log_path or "see runs/") + "]"
-    return text[:cap] + marker
+    """Backward-compatible wrapper around :func:`uwu.evidence.cap_output`."""
+    return cap_output(text, cap)
 
 
 def container_user() -> str:
@@ -116,6 +113,7 @@ def run_sandbox(
     timeout: int = 60,
     project_root: Path | None = None,
     approve_network: bool = False,
+    run_id: str | None = None,
 ) -> tuple[int, str, str]:
     """Run code in an ephemeral hardened sandbox container.
 
@@ -218,8 +216,9 @@ def run_sandbox(
 
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        stdout = truncate_output(result.stdout)
-        stderr = truncate_output(result.stderr)
+        run_dir = (project_root / "runs" / run_id) if run_id else None
+        stdout = cap_output(result.stdout, run_dir=run_dir, name=f"{container_name}-stdout")
+        stderr = cap_output(result.stderr, run_dir=run_dir, name=f"{container_name}-stderr")
         return result.returncode, stdout, stderr
     except subprocess.TimeoutExpired:
         # Try to kill the container

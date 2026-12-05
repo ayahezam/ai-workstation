@@ -6,6 +6,8 @@ import os
 import subprocess
 from pathlib import Path
 
+from uwu.evidence import OUTPUT_CAP, record_step, start_run
+
 try:
     from mcp.server.fastmcp import FastMCP
 except Exception:  # pragma: no cover
@@ -17,9 +19,19 @@ DENIED_NAMES = {".env", ".env.local"}
 DENIED_SUFFIXES = ("_API_KEY", "_SECRET", "_TOKEN", "_PASSWORD")
 DENIED_EXTS = (".pem", ".key")
 
+_RUN_ID: str | None = None
+
 
 def _root() -> Path:
     return Path(os.environ.get("UWU_WORKSPACE_ROOT", os.getcwd())).resolve()
+
+
+def _record(tool: str, inputs: dict, output: str | None = None, status: str = "ok") -> None:
+    global _RUN_ID
+    project_root = _root()
+    if _RUN_ID is None:
+        _RUN_ID = start_run(project_root, task="workspace session")
+    record_step(project_root, _RUN_ID, tool=tool, inputs=inputs, output=output, status=status)
 
 
 def _confined(rel: str) -> Path:
@@ -43,19 +55,24 @@ def _confined(rel: str) -> Path:
 
 def read(path: str) -> str:
     p = _confined(path)
-    return p.read_text(errors="replace")[:8192]
+    text = p.read_text(errors="replace")[:OUTPUT_CAP]
+    _record("workspace.read", {"path": path}, output=text)
+    return text
 
 
 def write(path: str, content: str) -> str:
     p = _confined(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(content)
+    _record("workspace.write", {"path": path, "bytes": len(content)})
     return "ok"
 
 
 def list_dir(path: str = ".") -> str:
     p = _confined(path)
-    return "\n".join(sorted(x.name for x in p.iterdir()))
+    names = sorted(x.name for x in p.iterdir())
+    _record("workspace.list", {"path": path}, output="\n".join(names))
+    return "\n".join(names)
 
 
 def search(query: str, path: str = ".") -> str:
@@ -69,19 +86,25 @@ def search(query: str, path: str = ".") -> str:
                 continue
             if query in txt:
                 out.append(str(f.relative_to(_root())))
-    return "\n".join(out)[:8192]
+    joined = "\n".join(out)
+    _record("workspace.search", {"query": query, "path": path}, output=joined)
+    return joined[:OUTPUT_CAP]
 
 
 def git_status() -> str:
     r = subprocess.run(
         ["git", "status", "--porcelain"], capture_output=True, text=True, cwd=str(_root())
     )
-    return (r.stdout + r.stderr)[:8192]
+    out = (r.stdout + r.stderr)[:OUTPUT_CAP]
+    _record("workspace.git_status", {}, output=out)
+    return out
 
 
 def git_diff() -> str:
     r = subprocess.run(["git", "diff"], capture_output=True, text=True, cwd=str(_root()))
-    return (r.stdout + r.stderr)[:8192]
+    out = (r.stdout + r.stderr)[:OUTPUT_CAP]
+    _record("workspace.git_diff", {}, output=out)
+    return out
 
 
 if mcp is not None:

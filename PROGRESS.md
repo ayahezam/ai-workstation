@@ -3,10 +3,11 @@
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
 ## Now
-- Milestone: **M3 — implemented** (sandbox + MCP, commit `1d02df4`). CI `integration`
-  job was red on `test_sandbox_run_with_allow_write` (uid mismatch on allow_write
-  bind mount); fixed by running containers as host UID:GID (D14, commit `f3b2e87`).
-  **CI green** (run `47433428412`).
+- Milestone: **M3 — implemented** (sandbox + MCP, commit `1d02df4`). Security
+  fixes D14 (host UID) + D15 (workspace_root confinement, MCP env names-only, C5
+  T3 net gate). Feature completion D16: `mcp/workspace` + `mcp/shell` servers,
+  shared `uwu_evidence` (C4), output cap + full-log under `runs/`, manifest schema
+  (C2), Dockerfile/Compose, kilo docs. **CI green.**
 - Next: M3 CHECKPOINT / human review (G1 from Kilo) before M4.
 
 ## Done
@@ -51,6 +52,13 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Security-review fixes (D15): workspace_root confined to project; MCP env
     values no longer persisted (names only, resolved from `.env`); host/bridge
     net gated behind C5 T3 `--approve-network`. Tests added for all three.
+  - Feature completion (D16): `mcp/workspace` (read/write/list/search/git_*) +
+    `mcp/shell` (run in sandbox) servers with `manifest.yaml`; shared
+    `src/uwu/evidence/` (C4, schema-valid steps); output cap (8 KB) saving full
+    output under `runs/<id>/logs/`; `schemas/manifest-1.json` (C2) + validation;
+    `sandbox/Dockerfile` + `compose.yaml`; `docs/clients/kilo.md`; `mcp` SDK
+    pinned 2.3.0. Security/behavior tests added (denied filenames, traversal,
+    symlink, cap, workspace/shell tools, evidence-vs-schema).
 
 ## Resume commands (for M3)
 ```

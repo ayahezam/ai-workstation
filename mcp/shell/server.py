@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from uwu.evidence import OUTPUT_CAP, record_step, start_run
 from uwu.sandbox import run_sandbox
 
 try:
@@ -18,10 +20,19 @@ mcp = FastMCP("shell") if FastMCP else None
 
 
 def run(command: str, lang: str = "bash") -> str:
-    code = command
-    rc, out, err = run_sandbox(code, lang=lang)
+    project_root = Path.cwd()
+    run_id = start_run(project_root, task=f"shell: {command}")
+    rc, out, err = run_sandbox(command, lang=lang, project_root=project_root, run_id=run_id)
+    record_step(
+        project_root,
+        run_id,
+        tool="shell.run",
+        inputs={"command": command, "lang": lang},
+        output=f"exit={rc}\nstdout:\n{out}\nstderr:\n{err}",
+        status="ok" if rc == 0 else "error",
+    )
     combined = f"exit={rc}\nstdout:\n{out}\nstderr:\n{err}"
-    return combined[:8192]
+    return combined[:OUTPUT_CAP]
 
 
 if mcp is not None:
