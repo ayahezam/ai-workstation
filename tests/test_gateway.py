@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import json
+import shutil
 import socket
+import subprocess
+import tempfile
+import textwrap
 import threading
 import time
 import urllib.request
 from contextlib import contextmanager
+from pathlib import Path
 
 import pytest
 
@@ -22,14 +27,14 @@ def _find_free_port() -> int:
 @contextmanager
 def mock_server(port: int | None = None):
     """Context manager for running mock OpenAI server."""
-    from http.server import HTTPServer
+    from http.server import ThreadingHTTPServer
 
     from tests.mock_server.server import MockHandler
 
     if port is None:
         port = _find_free_port()
 
-    server = HTTPServer(("127.0.0.1", port), MockHandler)
+    server = ThreadingHTTPServer(("127.0.0.1", port), MockHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
 
@@ -245,6 +250,122 @@ def test_models_bench_tool_call():
         assert call["name"] == "get_weather"
         assert isinstance(call["arguments"], dict)
         assert "location" in call["arguments"]
+
+
+LLAMA_SWAP_IMAGE = "ghcr.io/mostlygeek/llama-swap:cpu"
+
+
+def _docker_available() -> bool:
+    """True when a reachable Docker daemon is present."""
+    if shutil.which("docker") is None:
+        return False
+    try:
+        return subprocess.run(["docker", "info"], capture_output=True, timeout=20).returncode == 0
+    except Exception:
+        return False
+
+
+def _docker_image_present(image: str) -> bool:
+    try:
+        return (
+            subprocess.run(
+                ["docker", "image", "inspect", image], capture_output=True, timeout=20
+            ).returncode
+            == 0
+        )
+    except Exception:
+        return False
+
+
+@pytest.mark.integration
+def test_gateway_routes_alias_through_llama_swap():
+    """Route a chat completion by ALIAS through a real llama-swap container.
+
+    Starts the mock OpenAI server, fronts it with llama-swap (peer + selector
+    alias, the same mechanism the generated config uses), then drives a request
+    by alias and asserts a real completion with token usage.
+    """
+    if not _docker_available():
+        pytest.skip("docker not available")
+    if not _docker_image_present(LLAMA_SWAP_IMAGE):
+        pytest.skip(f"{LLAMA_SWAP_IMAGE} not present")
+
+    mock_port = _find_free_port()
+    gw_port = _find_free_port()
+    container = f"uwu-test-gw-{mock_port}"
+
+    config = textwrap.dedent(
+        f"""\
+        healthCheckTimeout: 30
+        peers:
+          mock:
+            proxy: "http://127.0.0.1:{mock_port}"
+            models:
+              - "mock-fast"
+        selectors:
+          fast:
+            strategy: pin
+            targets:
+              - "mock/mock-fast"
+        """
+    )
+
+    with mock_server(port=mock_port), tempfile.TemporaryDirectory() as td:
+        cfg = Path(td) / "config.yaml"
+        cfg.write_text(config)
+        run = subprocess.run(
+            [
+                "docker",
+                "run",
+                "-d",
+                "--name",
+                container,
+                "--network",
+                "host",
+                "-v",
+                f"{cfg}:/config.yaml:ro",
+                LLAMA_SWAP_IMAGE,
+                "-config",
+                "/config.yaml",
+                "-listen",
+                f"127.0.0.1:{gw_port}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        assert run.returncode == 0, f"docker run failed: {run.stderr}"
+
+        base = f"http://127.0.0.1:{gw_port}"
+        try:
+            ready = False
+            for _ in range(150):
+                try:
+                    with urllib.request.urlopen(f"{base}/v1/models", timeout=1) as resp:
+                        if resp.status == 200:
+                            ready = True
+                            break
+                except Exception:
+                    time.sleep(0.2)
+            assert ready, "llama-swap /v1/models did not become ready"
+
+            payload = json.dumps(
+                {"model": "fast", "messages": [{"role": "user", "content": "Hello"}]}
+            ).encode()
+            req = urllib.request.Request(
+                f"{base}/v1/chat/completions",
+                data=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                assert resp.status == 200
+                data = json.loads(resp.read().decode())
+
+            content = data["choices"][0]["message"].get("content")
+            assert content, "empty completion content"
+            assert data["usage"]["total_tokens"] > 0
+        finally:
+            subprocess.run(["docker", "rm", "-f", container], capture_output=True, timeout=30)
 
 
 if __name__ == "__main__":
