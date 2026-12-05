@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from uwu.evidence import cap_output, record_step, start_run
+from uwu.evidence import cap_output, record_screenshot, record_step, start_run
 from uwu.sandbox import run_sandbox
 
 try:
@@ -26,7 +26,6 @@ except Exception:  # pragma: no cover
 mcp = FastMCP("notebook") if FastMCP else None
 
 _RUN_ID: str | None = None
-_NOTEBOOK_PATH: Path | None = None
 
 
 def _root() -> Path:
@@ -79,6 +78,169 @@ def _get_cell(nb: Any, index: int) -> Any:
     return nb.cells[index]
 
 
+def _run_notebook_cells_in_sandbox(
+    nb_path: Path, cell_indices: list[int], run_id: str
+) -> tuple[dict[int, tuple[int, list[Any]]], str]:
+    """Run multiple notebook cells in a single kernel session in the sandbox.
+    
+    Returns:
+        Dict mapping cell_index -> (exit_code, outputs)
+        Combined stdout/stderr from sandbox
+    """
+    nb_dir = nb_path.parent
+    rel_nb_dir = nb_dir.relative_to(_root())
+    rel_nb_path = nb_path.relative_to(_root())
+
+    # Build code that runs all specified cells in sequence in one kernel
+    cells_code = []
+    for idx in cell_indices:
+        cells_code.append(f"    {idx}: nb.cells[{idx}].source,")
+
+    code = f"""
+import json
+import sys
+import os
+import warnings
+warnings.filterwarnings("ignore", category=UserWarning, module="nbformat")
+
+import nbformat
+from nbformat.v4 import new_output
+
+# Load notebook
+with open({json.dumps(str(rel_nb_path))}) as f:
+    nb = nbformat.read(f, as_version=4)
+
+# Execute cells in sequence using a single kernel
+from jupyter_client import KernelManager
+km = KernelManager(kernel_name='python3')
+km.start_kernel()
+kc = km.client()
+kc.start_channels()
+kc.wait_for_ready()
+
+results = {{}}
+try:
+    for cell_index in [{", ".join(str(i) for i in cell_indices)}]:
+        cell = nb.cells[cell_index]
+        if cell.cell_type != 'code':
+            results[cell_index] = (0, [])
+            continue
+
+        msg_id = kc.execute(cell.source)
+        outputs = []
+        while True:
+            msg = kc.get_iopub_msg(timeout=30)
+            msg_type = msg['msg_type']
+            content = msg['content']
+            if msg_type == 'status' and content['execution_state'] == 'idle':
+                break
+            elif msg_type == 'stream':
+                outputs.append(new_output('stream', name=content['name'], text=content['text']))
+            elif msg_type == 'execute_result':
+                outputs.append(new_output(
+                    'execute_result',
+                    execution_count=content['execution_count'],
+                    data=content['data'],
+                    metadata=content.get('metadata', {{}})
+                ))
+            elif msg_type == 'display_data':
+                outputs.append(new_output(
+                    'display_data',
+                    data=content['data'],
+                    metadata=content.get('metadata', {{}})
+                ))
+            elif msg_type == 'error':
+                outputs.append(new_output(
+                    'error',
+                    ename=content['ename'],
+                    evalue=content['evalue'],
+                    traceback=content['traceback']
+                ))
+
+        reply = kc._recv_reply(msg_id, timeout=30, channel='shell')
+        status = reply['content']['status']
+        exit_code = 0 if status == 'ok' else 1
+        
+        # Update notebook with outputs
+        cell.outputs = outputs
+        cell.execution_count = reply['content'].get('execution_count')
+        
+        results[cell_index] = (exit_code, outputs)
+
+    # Write updated notebook
+    nbformat.write(nb, {json.dumps(str(rel_nb_path))})
+    
+    # Print results as JSON
+    output_data = {{}}
+    for idx, (exit_code, outputs) in results.items():
+        output_data[idx] = {{
+            'exit_code': exit_code,
+            'outputs': [
+                {{
+                    'output_type': o.output_type,
+                    **{{k: v for k, v in o.items() if k != 'output_type'}}
+                }}
+                for o in outputs
+            ]
+        }}
+    print(f"RESULTS: {{json.dumps(output_data)}}")
+    
+finally:
+    kc.stop_channels()
+    km.shutdown_kernel()
+"""
+    exit_code, stdout, stderr = run_sandbox(
+        code,
+        lang="python",
+        project_root=_root(),
+        run_id=run_id,
+        allow_write=[str(rel_nb_dir)],
+    )
+
+    # Parse results from stdout
+    results = {}
+    for line in stdout.split("\n"):
+        if line.startswith("RESULTS: "):
+            try:
+                data = json.loads(line[9:])
+                for idx_str, result in data.items():
+                    idx = int(idx_str)
+                    exit_code = result["exit_code"]
+                    outputs = []
+                    for o in result["outputs"]:
+                        # Reconstruct output objects
+                        from nbformat.v4 import new_output
+                        output_type = o.pop("output_type")
+                        if output_type == "stream":
+                            outputs.append(new_output("stream", name=o["name"], text=o["text"]))
+                        elif output_type == "execute_result":
+                            outputs.append(new_output(
+                                "execute_result",
+                                execution_count=o.get("execution_count"),
+                                data=o.get("data", {}),
+                                metadata=o.get("metadata", {})
+                            ))
+                        elif output_type == "display_data":
+                            outputs.append(new_output(
+                                "display_data",
+                                data=o.get("data", {}),
+                                metadata=o.get("metadata", {})
+                            ))
+                        elif output_type == "error":
+                            outputs.append(new_output(
+                                "error",
+                                ename=o.get("ename", "Error"),
+                                evalue=o.get("evalue", ""),
+                                traceback=o.get("traceback", [])
+                            ))
+                    results[idx] = (exit_code, outputs)
+            except Exception:
+                pass
+            break
+
+    return results, stdout + stderr
+
+
 def _save_image(output_data: dict, run_dir: Path, cell_index: int, output_index: int) -> str:
     """Save base64 image data to screenshots folder and return relative path."""
     screenshots_dir = run_dir / "screenshots"
@@ -104,94 +266,8 @@ def _save_image(output_data: dict, run_dir: Path, cell_index: int, output_index:
         except Exception:
             pass
 
-    return str(filepath.relative_to(_root()))
-
-
-def _run_notebook_cell_in_sandbox(
-    nb_path: Path, cell_index: int, run_id: str
-) -> tuple[int, str, str]:
-    """Run a single notebook cell in the sandbox using jupyter_client."""
-    # The notebook file needs to be accessible in the sandbox, so we mount its parent directory
-    nb_dir = nb_path.parent
-    # Use a relative path for allow_write
-    rel_nb_dir = nb_dir.relative_to(_root())
-    rel_nb_path = nb_path.relative_to(_root())
-
-    code = f"""
-import json
-import sys
-import os
-import warnings
-warnings.filterwarnings("ignore", category=UserWarning, module="nbformat")
-
-# Load notebook
-import nbformat
-from nbformat.v4 import new_output
-with open({json.dumps(str(rel_nb_path))}) as f:
-    nb = nbformat.read(f, as_version=4)
-
-cell = nb.cells[{cell_index}]
-if cell.cell_type != 'code':
-    print("NOT_CODE_CELL")
-    sys.exit(0)
-
-# Execute using jupyter_client
-from jupyter_client import KernelManager
-km = KernelManager(kernel_name='python3')
-km.start_kernel()
-kc = km.client()
-kc.start_channels()
-kc.wait_for_ready()
-
-try:
-    msg_id = kc.execute(cell.source)
-    # Wait for execution to complete, collect iopub messages
-    outputs = []
-    while True:
-        msg = kc.get_iopub_msg(timeout=30)
-        msg_type = msg['msg_type']
-        content = msg['content']
-        if msg_type == 'status' and content['execution_state'] == 'idle':
-            break
-        elif msg_type == 'stream':
-            outputs.append(new_output('stream', name=content['name'], text=content['text']))
-        elif msg_type == 'execute_result':
-            outputs.append(new_output('execute_result', execution_count=content['execution_count'], data=content['data'], metadata=content.get('metadata', {{}})))
-        elif msg_type == 'display_data':
-            outputs.append(new_output('display_data', data=content['data'], metadata=content.get('metadata', {{}})))
-        elif msg_type == 'error':
-            outputs.append(new_output('error', ename=content['ename'], evalue=content['evalue'], traceback=content['traceback']))
-    # Get result from shell channel using _recv_reply
-    reply = kc._recv_reply(msg_id, timeout=30, channel='shell')
-    status = reply['content']['status']
-    if status == 'error':
-        ename = reply['content'].get('ename', 'Error')
-        evalue = reply['content'].get('evalue', '')
-        traceback = reply['content'].get('traceback', [])
-        print(f"ERROR: {{ename}}: {{evalue}}")
-        for trace in traceback:
-            print(trace)
-        # Add error output
-        outputs.append(new_output('error', ename=ename, evalue=evalue, traceback=traceback))
-        cell.outputs = outputs
-        nbformat.write(nb, {json.dumps(str(rel_nb_path))})
-        sys.exit(1)
-    else:
-        cell.outputs = outputs
-        nbformat.write(nb, {json.dumps(str(rel_nb_path))})
-        # Print outputs as JSON-serializable for debugging
-        print(f"OUTPUTS: {{json.dumps([{{'output_type': o.output_type, **{{k: v for k, v in o.items() if k != 'output_type'}}}} for o in outputs])}}")
-finally:
-    kc.stop_channels()
-    km.shutdown_kernel()
-"""
-    return run_sandbox(
-        code,
-        lang="python",
-        project_root=_root(),
-        run_id=run_id,
-        allow_write=[str(rel_nb_dir)],
-    )
+    rel_path = str(filepath.relative_to(_root()))
+    return rel_path
 
 
 def list_cells(path: str) -> str:
@@ -250,7 +326,6 @@ def edit_cell(path: str, index: int, cell_type: str, source: str) -> str:
         raise ValueError(f"cell index {index} out of range (0-{len(nb.cells)})")
 
     if index == len(nb.cells):
-        # Insert new cell
         if cell_type == "code":
             new_cell = new_code_cell(source)
         elif cell_type == "markdown":
@@ -260,7 +335,6 @@ def edit_cell(path: str, index: int, cell_type: str, source: str) -> str:
         nb.cells.append(new_cell)
         action = "inserted"
     else:
-        # Replace existing cell
         cell = nb.cells[index]
         cell.cell_type = cell_type
         cell.source = source
@@ -271,14 +345,15 @@ def edit_cell(path: str, index: int, cell_type: str, source: str) -> str:
 
     _write_notebook(nb, nb_path)
     msg = f"Cell {index} {action} as {cell_type}"
-    _record(
-        "notebook.edit_cell", {"path": path, "index": index, "cell_type": cell_type}, output=msg
-    )
+    _record("notebook.edit_cell", {"path": path, "index": index, "cell_type": cell_type}, output=msg)
     return msg
 
 
 def run_cell(path: str, index: int) -> str:
-    """Run a single code cell and return its outputs."""
+    """Run a single code cell and return its outputs.
+    
+    Executes all previous code cells first to build up kernel state.
+    """
     nb_path = _resolve_notebook(path)
     nb = _read_notebook(nb_path)
     cell = _get_cell(nb, index)
@@ -286,28 +361,34 @@ def run_cell(path: str, index: int) -> str:
     if cell.cell_type != "code":
         raise ValueError(f"cell {index} is not a code cell (type: {cell.cell_type})")
 
-    run_id = _run_dir().name
-    exit_code, stdout, stderr = _run_notebook_cell_in_sandbox(nb_path, index, run_id)
+    # Find all code cells up to and including this one
+    code_indices = [i for i, c in enumerate(nb.cells) if c.cell_type == "code" and i <= index]
+    if not code_indices:
+        raise ValueError("No code cells to run")
 
-    # Reload notebook to get updated outputs
+    run_id = _run_dir().name
+    results, sandbox_output = _run_notebook_cells_in_sandbox(nb_path, code_indices, run_id)
+
+    # Get the result for the requested cell
+    exit_code, outputs = results.get(index, (1, []))
+
     nb = _read_notebook(nb_path)
     cell = nb.cells[index]
 
     output_text = f"exit={exit_code}\n"
-    if stdout:
-        output_text += f"stdout:\n{stdout}\n"
-    if stderr:
-        output_text += f"stderr:\n{stderr}\n"
 
-    # Process outputs for evidence
     screenshots = []
-    if cell.outputs:
-        output_text += f"\nOutputs ({len(cell.outputs)}):\n"
-        for j, output in enumerate(cell.outputs):
+    if outputs:
+        output_text += f"\nOutputs ({len(outputs)}):\n"
+        for j, output in enumerate(outputs):
             output_text += f"  Output {j}: {output.output_type}\n"
-            if output.output_type in ("display_data", "execute_result"):
+            if output.output_type == "stream":
+                output_text += f"    {output.name}: {output.text}\n"
+            elif output.output_type in ("display_data", "execute_result"):
                 for mime_type, data in output.data.items():
-                    if mime_type.startswith("image/"):
+                    if mime_type == "text/plain":
+                        output_text += f"    text/plain: {str(data)[:500]}\n"
+                    elif mime_type.startswith("image/"):
                         screenshot_path = _save_image(
                             {"mime_type": mime_type, "data": {mime_type: data}},
                             _run_dir(),
@@ -316,6 +397,17 @@ def run_cell(path: str, index: int) -> str:
                         )
                         screenshots.append(screenshot_path)
                         output_text += f"    -> saved screenshot: {screenshot_path}\n"
+                        record_screenshot(
+                            _root(),
+                            run_id,
+                            file=screenshot_path,
+                            caption=f"Cell {index} output {j} ({mime_type})",
+                            verified=True,
+                        )
+            elif output.output_type == "error":
+                output_text += f"    {output.ename}: {output.evalue}\n"
+                for trace in output.traceback:
+                    output_text += f"    {trace}\n"
 
     capped = cap_output(output_text, run_dir=_run_dir(), name=f"run-{nb_path.stem}-cell-{index}")
     _record(
@@ -328,7 +420,7 @@ def run_cell(path: str, index: int) -> str:
 
 
 def run_all(path: str) -> str:
-    """Run all code cells in the notebook sequentially."""
+    """Run all code cells in the notebook sequentially, preserving kernel state."""
     nb_path = _resolve_notebook(path)
     nb = _read_notebook(nb_path)
 
@@ -337,25 +429,27 @@ def run_all(path: str) -> str:
         return "No code cells to run"
 
     run_id = _run_dir().name
-    results = []
+    results, sandbox_output = _run_notebook_cells_in_sandbox(nb_path, code_indices, run_id)
+
+    nb = _read_notebook(nb_path)
+    results_list = []
 
     for idx in code_indices:
-        exit_code, stdout, stderr = _run_notebook_cell_in_sandbox(nb_path, idx, run_id)
-        nb = _read_notebook(nb_path)
+        exit_code, outputs = results.get(idx, (1, []))
         cell = nb.cells[idx]
 
         result = f"Cell {idx}: exit={exit_code}"
-        if stdout:
-            result += f"\n  stdout: {stdout[:200]}"
-        if stderr:
-            result += f"\n  stderr: {stderr[:200]}"
 
         screenshots = []
-        if cell.outputs:
-            for j, output in enumerate(cell.outputs):
-                if output.output_type in ("display_data", "execute_result"):
+        if outputs:
+            for j, output in enumerate(outputs):
+                if output.output_type == "stream":
+                    result += f"\n  {output.name}: {output.text.strip()}"
+                elif output.output_type in ("execute_result", "display_data"):
                     for mime_type, data in output.data.items():
-                        if mime_type.startswith("image/"):
+                        if mime_type == "text/plain":
+                            result += f"\n  text/plain: {str(data)[:200]}"
+                        elif mime_type.startswith("image/"):
                             screenshot_path = _save_image(
                                 {"mime_type": mime_type, "data": {mime_type: data}},
                                 _run_dir(),
@@ -364,10 +458,21 @@ def run_all(path: str) -> str:
                             )
                             screenshots.append(screenshot_path)
                             result += f"\n  screenshot: {screenshot_path}"
+                            record_screenshot(
+                                _root(),
+                                run_id,
+                                file=screenshot_path,
+                                caption=f"Cell {idx} output {j} ({mime_type})",
+                                verified=True,
+                            )
+                elif output.output_type == "error":
+                    result += f"\n  ERROR: {output.ename}: {output.evalue}"
+                    for trace in output.traceback:
+                        result += f"\n    {trace}"
 
-        results.append(result)
+        results_list.append(result)
 
-    output_text = "\n".join(results)
+    output_text = "\n".join(results_list)
     capped = cap_output(output_text, run_dir=_run_dir(), name=f"run-all-{nb_path.stem}")
     _record("notebook.run_all", {"path": path, "cells_run": len(code_indices)}, output=capped)
     return capped
