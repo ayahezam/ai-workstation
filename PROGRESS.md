@@ -3,16 +3,17 @@
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
 ## Now
-- Milestone: **M4 — DONE.** `uwu_evidence` full + `notebook` server implemented.
+- Milestone: **M4 — DONE (fixed).** `uwu_evidence` full + `notebook` server implemented.
   - `mcp/notebook` server with tools: `list_cells`, `read_cell`, `edit_cell`, `run_cell`, `run_all`, `get_outputs`
+  - **Kernel persistence fixed**: cells run in single kernel session in sandbox container; `run_cell` executes all previous cells to build state (variables, imports preserved across cells)
   - Kernel runs inside hardened sandbox (same as `mcp/shell`: non-root, read-only rootfs, no caps, no network, resource limits)
   - Cell images/outputs → evidence (`runs/<id>/screenshots/`, referenced from manifest.yaml)
-  - `uwu_evidence` full: screenshot recording, claims, models_used, schema-valid steps (C4)
+  - `uwu_evidence` full: `record_screenshot`, `add_claim`, `add_models_used`, schema-valid steps with `step_type` (command, screenshot, tool, note) (C4)
   - Byte-based `cap_output` + `runs/` logs (D16)
   - Tests + README + `manifest.yaml` (C2) for notebook server
-  - Updated `sandbox/Dockerfile` with `nbformat`, `jupyter-client`, `ipykernel`
+  - Updated `sandbox/Dockerfile` with `nbformat`, `jupyter-client`, `ipykernel`, `numpy`, `pandas`, `matplotlib`
   - Updated `docs/clients/kilo.md` with notebook server
-  - G2 golden task fixture created: `evals/golden/g2.ipynb` (preprocessing inconsistency + runtime error)
+  - **G2 golden task fixture fixed**: `evals/golden/g2.ipynb` has real bugs (NaN mean with skipna=False, ZeroDivisionError in scalar loop); `g2_fixed.ipynb` demonstrates fixes
 - **All tests pass**: `make check` green (97 passed), `pytest -m integration` 27 passed.
 - Next: start **M5** (`knowledge` server; acceptance G3).
 
@@ -77,15 +78,16 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
     `compose.yaml`; `docs/clients/kilo.md`; `mcp` SDK pinned 2.3.0. Security/
     behavior tests added (denied filenames, secret contents, traversal, symlink,
     cap + full-log path, workspace/shell tools, evidence-vs-schema).
-- **M4 — DONE:**
+- **M4 — DONE (fixed):**
   - `mcp/notebook` server: `list_cells`, `read_cell`, `edit_cell`, `run_cell`, `run_all`, `get_outputs`
+  - **Kernel persistence fixed**: executes all previous code cells in single kernel session in sandbox container
   - Kernel execution via `jupyter_client` in hardened sandbox container
-  - Screenshot/image evidence: base64 images from cell outputs saved to `runs/<id>/screenshots/`
+  - Screenshot/image evidence: base64 images from cell outputs saved to `runs/<id>/screenshots/` + `record_screenshot` manifest steps
   - `uwu_evidence` extended: `record_screenshot`, `add_claim`, `add_models_used`, `record_step` with `step_type` (command, screenshot, tool, note)
   - Evidence schema validation: all step types match `schemas/evidence-1.json`
   - Tests: `tests/test_notebook.py` (20 tests, 5 integration)
-  - G2 fixture: `evals/golden/g2.ipynb` + fixed version `g2_fixed.ipynb`
-  - `sandbox/Dockerfile` updated with notebook dependencies
+  - **G2 fixture fixed**: `evals/golden/g2.ipynb` has real bugs (NaN mean with skipna=False, ZeroDivisionError in scalar loop); `g2_fixed.ipynb` demonstrates fixes
+  - `sandbox/Dockerfile` updated with notebook dependencies (numpy, pandas, matplotlib)
   - `docs/clients/kilo.md` updated with notebook server config
   - `make check` green (97 passed), `pytest -m integration` 27 passed
 

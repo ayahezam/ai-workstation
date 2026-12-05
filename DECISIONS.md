@@ -335,16 +335,43 @@ A contract change needs an entry here **and** a major version bump.
 ## D21 — G2 golden task fixture (M4)
 - Context: M4 acceptance is G2 — "a notebook with a preprocessing inconsistency
   and a runtime error: fix both and explain".
-- Choice: Created `evals/golden/g2.ipynb` with two bugs:
-  1. Preprocessing inconsistency: `clean_data` fills `quantity` NaN with 0 but
-     `price` NaN with `mean()` — which returns NaN when NaN present, so fillna
-     does nothing. Inconsistent strategy + broken fill.
-  2. Runtime error: Division by zero in `compute_avg_price_per_unit` when
-     `quantity` is 0 (product C) or NaN→0 (product E).
+- **Initial choice (flawed):** Created `evals/golden/g2.ipynb` with bugs that didn't
+  actually manifest as errors (pandas `mean(skipna=True)` default skips NaN; float
+  division by zero returns `inf`, not exception).
+- **Fixed choice (this commit):** Rewrote `evals/golden/g2.ipynb` with real bugs:
+  1. Preprocessing inconsistency: `clean_data` uses `mean(skipna=False)` which
+     returns NaN when NaN present, so `fillna(NaN)` does nothing. Inconsistent
+     strategy + broken fill.
+  2. Runtime error: Scalar floor division `//` in loop raises `ZeroDivisionError`
+     when `quantity` is 0 (product C) or NaN→0 (product E).
 - Fixed version `evals/golden/g2_fixed.ipynb` demonstrates correct fixes:
-  1. Consistent median-based filling for numeric columns.
+  1. Consistent median-based filling for numeric columns (`skipna=True` default).
   2. `np.where(quantity > 0, price/quantity, np.nan)` guards division.
-- Consequences: G2 fixture ready for manual agent testing; can be run via
-  `mcp/notebook` tools to demonstrate fix-and-explain workflow.
+- Consequences: G2 fixture now has verifiable bugs; can be run via `mcp/notebook`
+  tools to demonstrate fix-and-explain workflow.
 
 (End of file - total 420 lines)
+
+## D22 — Notebook kernel persistence across cells (M4 fix)
+- Context: Initial M4 implementation started a fresh kernel per cell (via
+  `run_sandbox` per cell), so variables/imports from earlier cells were lost.
+  G2 acceptance requires kernel state persistence (later cells depend on earlier
+  cells' `df`, `df_clean`).
+- Options:
+  1. Long-running container with persistent kernel — complex lifecycle, network
+     exposure for kernel communication.
+  2. Execute all previous cells in a single kernel session per `run_cell` call —
+     reuses existing `run_sandbox` infrastructure, simple, maintains isolation.
+- Choice: **(2) Execute cells 0..N in single kernel session when running cell N**.
+  `_run_notebook_cells_in_sandbox` runs a list of cell indices in one kernel
+  inside the sandbox container; notebook file updated with outputs after each
+  cell. `run_cell(N)` passes all code cell indices ≤ N; `run_all` passes all
+  code cell indices.
+- Consequences:
+  - Kernel state (variables, imports, function definitions) preserved across
+    `run_cell` calls within the same notebook.
+  - G2 fixture works: cell 2 uses `df` from cell 1; cell 3 uses `df_clean` from
+    cell 2.
+  - Slightly slower per-cell (re-executes earlier cells) but acceptable for
+    v0.1; can optimize with true persistent kernel later.
+  - Same sandbox hardening maintained (ephemeral container per execution batch).
