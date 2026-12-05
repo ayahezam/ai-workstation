@@ -298,6 +298,7 @@ def _cmd_sandbox(args: argparse.Namespace) -> int:
             allow_write=args.allow_write,
             env=env_dict,
             timeout=args.timeout,
+            approve_network=args.approve_network,
         )
 
         if stdout:
@@ -381,7 +382,7 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
             print("uwu mcp start: error: specify NAME", file=sys.stderr)
             return 1
 
-        success, msg = mcp_start(args.name)
+        success, msg = mcp_start(args.name, approve_network=args.approve_network)
         print(msg)
         return 0 if success else 1
 
@@ -470,6 +471,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--env", action="append", default=[], help="Environment variables (KEY=VAL)"
     )
     p_sandbox.add_argument("--timeout", type=int, default=60, help="Execution timeout in seconds")
+    p_sandbox.add_argument(
+        "--approve-network",
+        action="store_true",
+        help="Approve host/bridge networking (C5 T3)",
+    )
     p_sandbox.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     p_sandbox.set_defaults(func=_cmd_sandbox)
 
@@ -490,6 +496,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--allow-write", action="append", default=[], help="Bind mount paths for writing"
     )
     p_mcp.add_argument("--lines", type=int, default=100, help="Number of log lines to show")
+    p_mcp.add_argument(
+        "--approve-network",
+        action="store_true",
+        help="Approve host/bridge networking (C5 T3)",
+    )
     p_mcp.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     p_mcp.set_defaults(func=_cmd_mcp)
 

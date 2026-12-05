@@ -124,3 +124,39 @@ def test_mcp_config_persists(tmp_path):
     assert "persist-test" in config["mcp"]["servers"]
     assert config["mcp"]["servers"]["persist-test"]["cmd"] == "python"
     assert config["mcp"]["servers"]["persist-test"]["args"] == ["-m", "test"]
+
+
+def test_mcp_env_values_not_persisted(tmp_path):
+    """Secret env VALUES must never be written to tracked .workstation.yaml."""
+    mcp_add(
+        "secret-server",
+        "python",
+        env={"API_KEY": "supersecret-value"},
+        project_root=tmp_path,
+    )
+
+    raw = (tmp_path / ".workstation.yaml").read_text()
+    assert "supersecret-value" not in raw
+
+    servers = mcp_list(project_root=tmp_path)
+    # Only the variable NAME is stored, not its value.
+    assert servers["secret-server"]["env"] == ["API_KEY"]
+
+
+def test_mcp_start_network_requires_approval(tmp_path):
+    """Starting an MCP server with host/bridge net needs C5 T3 approval."""
+    mcp_add("net-server", "python", net="host", project_root=tmp_path)
+
+    success, msg = mcp_start("net-server", project_root=tmp_path)
+
+    assert not success
+    assert "T3 approval" in msg
+
+
+def test_mcp_env_resolved_from_dotenv(tmp_path):
+    """Env values are resolved from .env at start, not from config."""
+    from uwu.mcp import _resolve_env
+
+    (tmp_path / ".env").write_text("API_KEY=from-dotenv\n")
+    resolved = _resolve_env(["API_KEY"], tmp_path)
+    assert resolved == {"API_KEY": "from-dotenv"}

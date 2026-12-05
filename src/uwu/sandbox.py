@@ -77,11 +77,22 @@ def _get_entrypoint(lang: str, code: str) -> list[str]:
     return entrypoints.get(lang, ["python", "-c", code])
 
 
-def _resolve_workspace_root(project_root: Path) -> Path:
-    """Resolve workspace_root from .workstation.yaml."""
+def resolve_workspace_root(project_root: Path) -> Path:
+    """Resolve workspace_root from .workstation.yaml, confined to project_root.
+
+    A malicious or mistaken ``workspace_root`` (absolute path or ``..``) must not
+    let ``allow_write`` mounts escape the project, so the result is always clamped
+    within ``project_root``.
+    """
     config = _load_workstation_config(project_root)
     workspace_root = config.get("workspace_root", ".")
-    return (project_root / workspace_root).resolve()
+    project_root = project_root.resolve()
+    resolved = (project_root / workspace_root).resolve()
+    try:
+        resolved.relative_to(project_root)
+    except ValueError:
+        return project_root
+    return resolved
 
 
 def run_sandbox(
@@ -94,6 +105,7 @@ def run_sandbox(
     env: dict[str, str] | None = None,
     timeout: int = 60,
     project_root: Path | None = None,
+    approve_network: bool = False,
 ) -> tuple[int, str, str]:
     """Run code in an ephemeral hardened sandbox container.
 
@@ -104,7 +116,7 @@ def run_sandbox(
         project_root = Path.cwd()
 
     sandbox_config = _get_sandbox_config(project_root)
-    workspace_root = _resolve_workspace_root(project_root)
+    workspace_root = resolve_workspace_root(project_root)
 
     lang = lang or sandbox_config["default_lang"]
     cpus = cpus if cpus is not None else sandbox_config["default_cpus"]
@@ -121,6 +133,15 @@ def run_sandbox(
     # Validate network mode
     if net not in ("none", "host", "bridge"):
         return 1, "", f"Invalid network mode: {net}"
+
+    # C5 T3 gate: host/bridge networking needs explicit approval.
+    if net in ("host", "bridge") and not approve_network:
+        return (
+            1,
+            "",
+            f"Network mode '{net}' requires T3 approval; "
+            "re-run with approve_network=True (uwu sandbox run --approve-network)",
+        )
 
     # Build Docker command with hardening
     container_name = f"uwu-sandbox-{uuid.uuid4().hex[:8]}"

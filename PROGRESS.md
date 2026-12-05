@@ -48,6 +48,9 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Schemas/templates extended with `sandbox`/`mcp` sections; tests added.
   - CI fix (D14): containers run as host UID:GID (`container_user()`) so
     `allow_write` bind mounts are writable on CI (runner uid 1001) and locally.
+  - Security-review fixes (D15): workspace_root confined to project; MCP env
+    values no longer persisted (names only, resolved from `.env`); host/bridge
+    net gated behind C5 T3 `--approve-network`. Tests added for all three.
 
 ## Resume commands (for M3)
 ```

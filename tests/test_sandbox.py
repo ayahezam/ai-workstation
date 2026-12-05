@@ -120,3 +120,47 @@ def test_sandbox_run_escape_workspace(tmp_path):
     )
     assert exit_code == 1
     assert "escapes workspace_root" in stderr
+
+
+def test_sandbox_network_requires_approval():
+    """host/bridge networking is gated behind C5 T3 approval."""
+    exit_code, _stdout, stderr = run_sandbox(
+        code="print(1)",
+        lang="python",
+        net="host",
+        timeout=30,
+    )
+    assert exit_code == 1
+    assert "T3 approval" in stderr
+
+
+def test_sandbox_invalid_network():
+    """Invalid network mode is rejected."""
+    exit_code, _stdout, stderr = run_sandbox(
+        code="print(1)",
+        lang="python",
+        net="bogus",
+        timeout=30,
+    )
+    assert exit_code == 1
+    assert "Invalid network mode" in stderr
+
+
+@pytest.mark.integration
+def test_sandbox_workspace_root_confined(tmp_path):
+    """A malicious workspace_root must not let allow_write escape the project."""
+    outside = tmp_path.parent / f"uwu-outside-{tmp_path.name}"
+    outside.mkdir(exist_ok=True)
+    (tmp_path / ".workstation.yaml").write_text(f"workspace_root: {outside}\n")
+
+    exit_code, _stdout, stderr = run_sandbox(
+        code="open('pwned.txt', 'w').write('x')",
+        lang="python",
+        allow_write=["pwned.txt"],
+        timeout=30,
+        project_root=tmp_path,
+    )
+
+    assert exit_code == 0, stderr
+    assert (tmp_path / "pwned.txt").exists()
+    assert not (outside / "pwned.txt").exists()

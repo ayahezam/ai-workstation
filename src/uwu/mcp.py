@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from uwu.sandbox import container_user
+from uwu.sandbox import container_user, resolve_workspace_root
 
 
 def _load_workstation_config(project_root: Path) -> dict[str, Any]:
@@ -103,7 +104,9 @@ def mcp_add(
     server_config = {
         "cmd": cmd,
         "args": args or [],
-        "env": env or {},
+        # Store only variable NAMES, never values: secret values live in .env and
+        # are resolved at start time (C5 "no host secrets" in tracked config).
+        "env": sorted((env or {}).keys()),
         "lang": lang or sandbox_defaults["default_lang"],
         "cpus": cpus if cpus is not None else sandbox_defaults["default_cpus"],
         "mem_gb": mem_gb if mem_gb is not None else sandbox_defaults["default_mem_gb"],
@@ -153,6 +156,7 @@ def mcp_list(project_root: Path | None = None) -> dict[str, dict[str, Any]]:
 def mcp_start(
     name: str,
     project_root: Path | None = None,
+    approve_network: bool = False,
 ) -> tuple[bool, str]:
     """Start an MCP server in a sandbox container."""
     if project_root is None:
@@ -162,11 +166,23 @@ def mcp_start(
     if name not in servers:
         return False, f"MCP server '{name}' not found"
 
+    server = servers[name]
+
+    # C5 T3 gate: host/bridge networking needs explicit approval.
+    net = server.get("net", "none")
+    if net not in ("none", "host", "bridge"):
+        return False, f"Invalid network mode: {net}"
+    if net in ("host", "bridge") and not approve_network:
+        return (
+            False,
+            f"Network mode '{net}' requires T3 approval; "
+            "re-run with approve_network=True (uwu mcp start --approve-network)",
+        )
+
     if _is_mcp_running(name):
         return False, f"MCP server '{name}' is already running"
 
-    server = servers[name]
-    workspace_root = _resolve_workspace_root(project_root)
+    workspace_root = resolve_workspace_root(project_root)
 
     # Build command
     full_cmd = [server["cmd"], *server.get("args", [])]
@@ -201,7 +217,6 @@ def mcp_start(
     ]
 
     # Network mode
-    net = server.get("net", "none")
     if net == "none":
         cmd.extend(["--network", "none"])
     elif net == "host":
@@ -223,8 +238,9 @@ def mcp_start(
             src.touch()
             cmd.extend(["-v", f"{src}:{src}:rw"])
 
-    # Environment variables
-    for key, value in server.get("env", {}).items():
+    # Environment variables: names are stored in config, values resolved from
+    # .env / host env at start time (never persisted in tracked config).
+    for key, value in _resolve_env(server.get("env", []), project_root).items():
         cmd.extend(["-e", f"{key}={value}"])
 
     # Working directory
@@ -304,8 +320,33 @@ def _get_docker_image(lang: str) -> str:
     return images.get(lang, "python:3.12-slim")
 
 
-def _resolve_workspace_root(project_root: Path) -> Path:
-    """Resolve workspace_root from .workstation.yaml."""
-    config = _load_workstation_config(project_root)
-    workspace_root = config.get("workspace_root", ".")
-    return (project_root / workspace_root).resolve()
+def _load_env_file(project_root: Path) -> dict[str, str]:
+    """Load KEY=VALUE pairs from ``project_root/.env`` (no interpolation)."""
+    env_vars: dict[str, str] = {}
+    env_path = project_root / ".env"
+    if not env_path.exists():
+        return env_vars
+    for line in env_path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        env_vars[key.strip()] = value.strip().strip('"').strip("'")
+    return env_vars
+
+
+def _resolve_env(env_names: Any, project_root: Path) -> dict[str, str]:
+    """Resolve stored env NAMES to values from .env then the host environment.
+
+    ``env_names`` is a list of names (new configs) or a legacy dict (old configs,
+    whose values are ignored for security). Names with no value are skipped.
+    """
+    if isinstance(env_names, dict):
+        env_names = list(env_names.keys())
+    file_env = _load_env_file(project_root)
+    resolved: dict[str, str] = {}
+    for key in env_names or []:
+        value = file_env.get(key) or os.environ.get(key)
+        if value is not None:
+            resolved[key] = value
+    return resolved

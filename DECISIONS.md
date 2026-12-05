@@ -175,3 +175,25 @@ A contract change needs an entry here **and** a major version bump.
   (a root-owned allow_write file would then be unwritable — out of scope, project
   targets non-root Linux). `gateway.py` keeps `1000:1000` (read-only config
   mount, no host writes). No contract version bump (additive, C5 unchanged).
+
+## D15 — M3 security-review fixes (M3)
+- Context: M3 security review flagged three HIGH issues before approval:
+  1. `workspace_root` from `.workstation.yaml` was not confined to the project,
+     so `allow_write` could mount paths outside it (sandbox.py `_resolve_workspace_root`).
+  2. MCP `env` values were persisted in plaintext in tracked `.workstation.yaml`
+     (mcp.py `mcp_add`).
+  3. `host`/`bridge` networking could be selected with no C5 T3 approval gate
+     (sandbox.py `run_sandbox`, mcp.py `mcp_start`).
+- Choice:
+  1. `resolve_workspace_root()` (public, in sandbox.py) clamps the resolved
+     workspace_root within `project_root`; escapes fall back to `project_root`.
+     mcp.py reuses it (duplicate removed).
+  2. `mcp_add` stores only env variable **names**; values are resolved at start
+     from `project_root/.env` then the host env (`_resolve_env`/`_load_env_file`).
+     Legacy dict configs are accepted but their values ignored.
+  3. `run_sandbox`/`mcp_start` take `approve_network: bool = False`; host/bridge
+     without it returns an error naming C5 T3. CLI exposes `--approve-network`.
+- Consequences: allow_write cannot escape the project; no secrets in tracked
+  config; network escalation is explicit. New tests cover all three (workspace
+  confinement, env-not-persisted, network gate) plus `.env` resolution. C5/C2
+  unchanged (fixes enforce them); no contract version bump.
