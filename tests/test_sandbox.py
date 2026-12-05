@@ -146,6 +146,23 @@ def test_sandbox_invalid_network():
     assert "Invalid network mode" in stderr
 
 
+def test_sandbox_symlink_escape(tmp_path):
+    """A symlink inside the workspace must not allow writes outside it."""
+    outside = tmp_path.parent / f"uwu-symlink-target-{tmp_path.name}"
+    outside.write_text("secret")
+    (tmp_path / "link.txt").symlink_to(outside)
+
+    exit_code, _stdout, stderr = run_sandbox(
+        code="print('test')",
+        lang="python",
+        allow_write=["link.txt"],
+        timeout=30,
+        project_root=tmp_path,
+    )
+    assert exit_code == 1
+    assert "escapes workspace_root" in stderr
+
+
 @pytest.mark.integration
 def test_sandbox_workspace_root_confined(tmp_path):
     """A malicious workspace_root must not let allow_write escape the project."""

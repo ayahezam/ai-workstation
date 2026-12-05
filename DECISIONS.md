@@ -197,3 +197,6 @@ A contract change needs an entry here **and** a major version bump.
   config; network escalation is explicit. New tests cover all three (workspace
   confinement, env-not-persisted, network gate) plus `.env` resolution. C5/C2
   unchanged (fixes enforce them); no contract version bump.
+- Follow-up: clarified `uwu mcp add --env` help (NAMES only; values resolved
+  from `.env`/host env at start) and added a symlink-escape test
+  (`test_sandbox_symlink_escape`).

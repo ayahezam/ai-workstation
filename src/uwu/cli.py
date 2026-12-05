@@ -487,7 +487,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_mcp.add_argument(
         "--args", help="Arguments for the command (space-separated, quote if needed)"
     )
-    p_mcp.add_argument("--env", action="append", default=[], help="Environment variables (KEY=VAL)")
+    p_mcp.add_argument(
+        "--env",
+        action="append",
+        default=[],
+        help="Env var NAMES to expose (values resolved from .env/host env at "
+        "start; KEY=VAL accepted but the value is ignored on add)",
+    )
     p_mcp.add_argument("--lang", choices=["python", "node", "bash"], help="Language runtime")
     p_mcp.add_argument("--cpus", type=float, help="CPU cores limit")
     p_mcp.add_argument("--mem", type=float, help="Memory limit in GB")
