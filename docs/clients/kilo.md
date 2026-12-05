@@ -6,6 +6,7 @@ Configure Kilo to use Orion MCP servers over stdio. Each server's `manifest.yaml
 
 - `mcp/workspace` — workspace.read|write|list|search|git_status|git_diff
 - `mcp/shell` — shell.run (runs in sandbox container)
+- `mcp/notebook` — notebook.list_cells|read_cell|edit_cell|run_cell|run_all|get_outputs (kernel in sandbox)
 
 ## Example (kilo.json)
 
@@ -13,7 +14,8 @@ Configure Kilo to use Orion MCP servers over stdio. Each server's `manifest.yaml
 {
   "mcpServers": {
     "workspace": { "command": "python", "args": ["-m", "mcp.workspace.server"] },
-    "shell": { "command": "python", "args": ["-m", "mcp.shell.server"] }
+    "shell": { "command": "python", "args": ["-m", "mcp.shell.server"] },
+    "notebook": { "command": "python", "args": ["-m", "mcp.notebook.server"] }
   }
 }
 ```

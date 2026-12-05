@@ -264,7 +264,7 @@ A contract change needs an entry here **and** a major version bump.
 - Context: `bench.py` captured `GATEWAY_URL` at **import**, so tests that set
   `UWU_GATEWAY_URL` after import were ignored — the bench hit `127.0.0.1:4000`
   (no gateway), `success=False`, and the tests still passed because they only
-  asserted `"success" in result`.
+  asserted `"success in result"`.
 - Choice: `_gateway_url()` reads the env **per call**; `BenchResult` exposes the
   parsed `tool_call`; the two bench tests assert `success is True`, `tokens > 0`,
   and (tool-call) a `get_weather` call with a `location` argument. Bench timeouts
@@ -277,3 +277,74 @@ A contract change needs an entry here **and** a major version bump.
   `success=False`); **M2 accepted**. Note: Ollama's runner bootstrap discovery
   reported **0 GPU devices** on this host (CPU inference, ~175 s context); this is
   an Ollama/env issue, unrelated to Orion.
+
+## D19 — Notebook kernel execution in sandbox (M4)
+- Context: M4 requires `mcp/notebook` server with kernel execution. The kernel
+  must run inside the same hardened sandbox as `mcp/shell` (C5: non-root,
+  read-only rootfs, no caps, no network, resource limits).
+- Options:
+  1. Run kernel on host, communicate via Unix socket — breaks isolation.
+  2. Run kernel in a separate long-lived container — complex lifecycle management.
+  3. Run kernel ephemerally per-cell via `jupyter_client` inside the existing
+     `run_sandbox` infrastructure — reuses hardening, simple, matches M3 pattern.
+- Choice: **(3) ephemeral per-cell execution via `jupyter_client` in `run_sandbox`**.
+  The notebook file is bind-mounted via `allow_write`, kernel starts, executes
+  one cell, captures iopub messages for outputs, writes updated notebook back,
+  shuts down. Uses `KernelManager` + `BlockingKernelClient` with `get_iopub_msg`
+  and `_recv_reply` (D19a: `get_shell_msg` API changed in jupyter-client 8.x,
+  `_recv_reply` used instead).
+- Consequences:
+  - Same sandbox hardening as `mcp/shell` (D14, D15).
+  - Notebook file updated in-place with outputs after each execution.
+  - Base64 images from `display_data`/`execute_result` outputs decoded and saved
+    to `runs/<id>/screenshots/` via `record_screenshot`.
+  - `sandbox/Dockerfile` updated with `nbformat`, `jupyter-client`, `ipykernel`.
+  - Custom image `uwu-sandbox:latest` used for Python (replaces `python:3.12-slim`).
+
+## D19a — jupyter-client 8.x API compatibility (M4)
+- Context: `BlockingKernelClient.get_shell_msg(msg_id, timeout=30)` raises
+  `TypeError: ZMQSocketChannel.get_msg() got multiple values for argument 'timeout'`
+  in jupyter-client 8.10.0. The method signature changed to only accept `timeout`
+  as keyword-only, but the blocking wrapper passes positional args.
+- Options:
+  1. Pin jupyter-client < 8.0 — blocks updates.
+  2. Use `_recv_reply(msg_id, timeout=30, channel='shell')` internal method —
+     works correctly, used by `execute(reply=True)` internally.
+  3. Collect shell reply from iopub `status: idle` only — loses error details.
+- Choice: **(2) use `_recv_reply`** — it's the intended internal API for waiting
+  on a specific reply, works with current version, and `execute(reply=True)` uses
+  it under the hood.
+- Consequences: relies on private method `_recv_reply`; may need update if
+  jupyter-client changes internals. Acceptable for v0.1; monitor for breaking
+  changes.
+
+## D20 — `uwu_evidence` full: screenshots, claims, models_used (M4)
+- Context: M4 requires "full" `uwu_evidence` per C4: screenshot recording,
+  claims, models_used, schema-valid steps (`schemas/evidence-1.json`).
+- Choice: Extended `src/uwu/evidence/__init__.py`:
+  - `record_step` now accepts `step_type` ("command", "screenshot", "tool", "note")
+    matching schema's step type enum.
+  - `record_screenshot(file, caption, verified)` for screenshot steps.
+  - `add_claim(text, evidence_paths)` for claims array.
+  - `add_models_used(models)` for models_used array (deduplicated).
+  - `start_run` accepts optional `models_used` initial list.
+- Consequences: All step types schema-valid; notebook server records screenshots
+  from cell outputs; claims can reference logs/screenshots; models_used tracked
+  per run. No contract version bump (additive within C4/1).
+
+## D21 — G2 golden task fixture (M4)
+- Context: M4 acceptance is G2 — "a notebook with a preprocessing inconsistency
+  and a runtime error: fix both and explain".
+- Choice: Created `evals/golden/g2.ipynb` with two bugs:
+  1. Preprocessing inconsistency: `clean_data` fills `quantity` NaN with 0 but
+     `price` NaN with `mean()` — which returns NaN when NaN present, so fillna
+     does nothing. Inconsistent strategy + broken fill.
+  2. Runtime error: Division by zero in `compute_avg_price_per_unit` when
+     `quantity` is 0 (product C) or NaN→0 (product E).
+- Fixed version `evals/golden/g2_fixed.ipynb` demonstrates correct fixes:
+  1. Consistent median-based filling for numeric columns.
+  2. `np.where(quantity > 0, price/quantity, np.nan)` guards division.
+- Consequences: G2 fixture ready for manual agent testing; can be run via
+  `mcp/notebook` tools to demonstrate fix-and-explain workflow.
+
+(End of file - total 420 lines)

@@ -67,11 +67,11 @@ def _get_sandbox_config(project_root: Path) -> dict[str, Any]:
 def _get_docker_image(lang: str) -> str:
     """Get Docker image for language."""
     images = {
-        "python": "python:3.12-slim",
+        "python": "uwu-sandbox:latest",
         "node": "node:22-slim",
         "bash": "ubuntu:24.04",
     }
-    return images.get(lang, "python:3.12-slim")
+    return images.get(lang, "uwu-sandbox:latest")
 
 
 def _get_entrypoint(lang: str, code: str) -> list[str]:

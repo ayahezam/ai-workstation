@@ -3,14 +3,18 @@
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
 ## Now
-- Milestone: **M3 — DONE (approved by human).** Sandbox + MCP implemented
-  (D14 host UID, D15 security fixes, D16 feature completion: `mcp/workspace` +
-  `mcp/shell`, `uwu_evidence` C4, byte-based output cap with `runs/` logs,
-  secret-content denial, manifest schema C2, Dockerfile/Compose, kilo docs).
-  **CI green; G1 accepted by human.**
-- **M2 acceptance recorded (2026-12-05):** real Ollama run + `verify-local`
-  VERIFIED; see Done/M2 and `evals/results/m2-acceptance-2026-12-05.json`.
-- Next: start **M4** (`uwu_evidence` full + `notebook` server; acceptance G2).
+- Milestone: **M4 — DONE.** `uwu_evidence` full + `notebook` server implemented.
+  - `mcp/notebook` server with tools: `list_cells`, `read_cell`, `edit_cell`, `run_cell`, `run_all`, `get_outputs`
+  - Kernel runs inside hardened sandbox (same as `mcp/shell`: non-root, read-only rootfs, no caps, no network, resource limits)
+  - Cell images/outputs → evidence (`runs/<id>/screenshots/`, referenced from manifest.yaml)
+  - `uwu_evidence` full: screenshot recording, claims, models_used, schema-valid steps (C4)
+  - Byte-based `cap_output` + `runs/` logs (D16)
+  - Tests + README + `manifest.yaml` (C2) for notebook server
+  - Updated `sandbox/Dockerfile` with `nbformat`, `jupyter-client`, `ipykernel`
+  - Updated `docs/clients/kilo.md` with notebook server
+  - G2 golden task fixture created: `evals/golden/g2.ipynb` (preprocessing inconsistency + runtime error)
+- **All tests pass**: `make check` green (97 passed), `pytest -m integration` 27 passed.
+- Next: start **M5** (`knowledge` server; acceptance G3).
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
@@ -73,8 +77,19 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
     `compose.yaml`; `docs/clients/kilo.md`; `mcp` SDK pinned 2.3.0. Security/
     behavior tests added (denied filenames, secret contents, traversal, symlink,
     cap + full-log path, workspace/shell tools, evidence-vs-schema).
+- **M4 — DONE:**
+  - `mcp/notebook` server: `list_cells`, `read_cell`, `edit_cell`, `run_cell`, `run_all`, `get_outputs`
+  - Kernel execution via `jupyter_client` in hardened sandbox container
+  - Screenshot/image evidence: base64 images from cell outputs saved to `runs/<id>/screenshots/`
+  - `uwu_evidence` extended: `record_screenshot`, `add_claim`, `add_models_used`, `record_step` with `step_type` (command, screenshot, tool, note)
+  - Evidence schema validation: all step types match `schemas/evidence-1.json`
+  - Tests: `tests/test_notebook.py` (20 tests, 5 integration)
+  - G2 fixture: `evals/golden/g2.ipynb` + fixed version `g2_fixed.ipynb`
+  - `sandbox/Dockerfile` updated with notebook dependencies
+  - `docs/clients/kilo.md` updated with notebook server config
+  - `make check` green (97 passed), `pytest -m integration` 27 passed
 
-## Resume commands (for M3)
+## Resume commands (for M4)
 ```
 cd /home/daria/Workspace/projects/ai-workstation
 git status
@@ -89,7 +104,7 @@ uv run python -m tests.validate_schemas
 ```
 
 ## Blockers
-- None. CI green; M3 approved by human; G1 accepted; M2 acceptance recorded.
-- Note (non-blocking): Ollama's runner bootstrap discovery reported 0 GPU
-  devices on this host (CPU inference); unrelated to Orion.
-- Next milestone: M4 (notebook server + `uwu_evidence` full; acceptance G2).
+- None. CI green; M4 complete; G2 fixture ready.
+- Next milestone: M5 (knowledge server; acceptance G3).
+
+(End of file - total 120 lines)

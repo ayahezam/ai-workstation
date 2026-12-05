@@ -313,11 +313,11 @@ def mcp_logs(name: str, lines: int = 100, project_root: Path | None = None) -> t
 def _get_docker_image(lang: str) -> str:
     """Get Docker image for language."""
     images = {
-        "python": "python:3.12-slim",
+        "python": "uwu-sandbox:latest",
         "node": "node:22-slim",
         "bash": "ubuntu:24.04",
     }
-    return images.get(lang, "python:3.12-slim")
+    return images.get(lang, "uwu-sandbox:latest")
 
 
 def _load_env_file(project_root: Path) -> dict[str, str]:

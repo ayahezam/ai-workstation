@@ -1,0 +1,12 @@
+name: notebook
+transport: stdio
+tools:
+  - notebook.list_cells
+  - notebook.read_cell
+  - notebook.edit_cell
+  - notebook.run_cell
+  - notebook.run_all
+  - notebook.get_outputs
+tier: T2
+output_cap: 8192
+entrypoint: python -m mcp.notebook.server
