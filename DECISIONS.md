@@ -228,3 +228,52 @@ A contract change needs an entry here **and** a major version bump.
   (plain sandbox runs auto-create a run); workspace server denies secret content
   (private keys, AKIA/AIza/sk-, API-key patterns), not just filenames. G1 (run
   from Kilo) is a manual author step, not CI-verifiable.
+
+## D17 — C1 alias mapping, loopback listen, proxy base (M2 acceptance)
+- Context: C1 requires clients to use **aliases only** (`fast`, `coder`, `heavy`,
+  `embed`, `vision`, `smart`), but the generated llama-swap config listed Ollama
+  tags under a peer with **no alias mapping**, so aliases did not resolve. While
+  wiring the real acceptance, three more latent config bugs surfaced (the gateway
+  had never been run end-to-end):
+  1. llama-swap has **no top-level `aliases:` map** — `aliases` is a per-model
+     list, and a proxy-only local model fails at load with `empty command`.
+  2. `listen:` is **not a config key** — the address is a CLI flag (`-listen`);
+     the template's `listen:` was silently ignored and the server bound `:8080`
+     (all hosts).
+  3. A peer's `proxy` must be the **base URL without `/v1`** — llama-swap appends
+     the request path, so `.../v1` double-prefixed and 404'd.
+- Options: (a) top-level `aliases:` map (invalid key); (b) per-model `aliases`
+  under local `models:` (needs a `cmd`; proxy-only is rejected at runtime);
+  (c) `selectors` (virtual model IDs) pinned to peer models.
+- Choice: **(c) selectors** — each C1 alias is a `selector` (`strategy: pin`)
+  targeting `ollama/<ollama_tag>`. Peer `proxy` = `http://127.0.0.1:11434` (no
+  `/v1`). Listen passed as `-listen 127.0.0.1:4000` (loopback only). The CPU
+  image is used for **all** tiers because llama-swap only *proxies* (Ollama does
+  GPU inference); this avoids a multi-GB CUDA pull and keeps `--gpus` off (tighter
+  isolation). Local mode passes **no** provider key env vars (only non-empty
+  values are forwarded).
+- Consequences: aliases resolve through llama-swap; endpoint is loopback-only;
+  `verify_local` fixed (the `ss` local address is field 3, not 4; the broken
+  `/config` effective-config check was removed — llama-swap exposes no such
+  endpoint). New integration test routes an alias through a real
+  `llama-swap:cpu` container. No contract version bump (corrective/additive to
+  C1). Note: the floating `:cpu` tag is currently **v278 (2026-11-30)** though
+  `MODULES.md` lists v277 — pin by SHA recommended (D9).
+
+## D18 — Bench gateway URL per-call + real M2 acceptance (M2)
+- Context: `bench.py` captured `GATEWAY_URL` at **import**, so tests that set
+  `UWU_GATEWAY_URL` after import were ignored — the bench hit `127.0.0.1:4000`
+  (no gateway), `success=False`, and the tests still passed because they only
+  asserted `"success" in result`.
+- Choice: `_gateway_url()` reads the env **per call**; `BenchResult` exposes the
+  parsed `tool_call`; the two bench tests assert `success is True`, `tokens > 0`,
+  and (tool-call) a `get_weather` call with a `location` argument. Bench timeouts
+  raised to 300 s (CPU inference is slower than the GPU the bench was tuned for).
+- Real acceptance (author machine, local `vram-6`, `fast` → `qwen3:4b` via real
+  Ollama through the gateway): context **3303 tokens**, tool-call
+  `get_weather`/`Tokyo` **510 tokens**, `uwu doctor --verify-local` **VERIFIED**.
+  Artifact: `evals/results/m2-acceptance-2026-12-05.json` (git-ignored store).
+- Consequences: the bench tests are now meaningful (a dead endpoint yields
+  `success=False`); **M2 accepted**. Note: Ollama's runner bootstrap discovery
+  reported **0 GPU devices** on this host (CPU inference, ~175 s context); this is
+  an Ollama/env issue, unrelated to Orion.

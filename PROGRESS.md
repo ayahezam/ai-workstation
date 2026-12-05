@@ -8,6 +8,8 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   `mcp/shell`, `uwu_evidence` C4, byte-based output cap with `runs/` logs,
   secret-content denial, manifest schema C2, Dockerfile/Compose, kilo docs).
   **CI green; G1 accepted by human.**
+- **M2 acceptance recorded (2026-12-05):** real Ollama run + `verify-local`
+  VERIFIED; see Done/M2 and `evals/results/m2-acceptance-2026-12-05.json`.
 - Next: start **M4** (`uwu_evidence` full + `notebook` server; acceptance G2).
 
 ## Done
@@ -43,6 +45,16 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Integration tests: `tests/test_gateway.py` covers config generation, validation, verify_local, mock server.
   - `MODULES.md` updated with llama-swap v277 (2026-11-27).
   - Commit `23f46f6`, tag `v0.1.0-M2` pushed. CI green.
+  - **M2 acceptance (2026-12-05):** fixed C1 alias mapping (selectors → Ollama
+    peer), loopback `-listen`, proxy base (no `/v1`), non-empty key env, `ss`
+    local-addr parse, dropped broken `/config` check (D17); bench URL now
+    per-call + tests assert success/tokens/tool-call (D18). Real run on RTX 3060
+    (local `vram-6`, `fast` → `qwen3:4b` via real Ollama through the gateway):
+    context **3303 tokens**, tool-call `get_weather`/`Tokyo` **510 tokens**,
+    `uwu doctor --verify-local` **VERIFIED**. Artifact
+    `evals/results/m2-acceptance-2026-12-05.json` (git-ignored store). Commits
+    `578926e`, `1d87713`, `ee21cbd`; `make check` green (77 passed),
+    `pytest -m integration` 22 passed.
 - **M3 — DONE (approved):**
   - `src/uwu/sandbox.py` (ephemeral hardened containers: Python/Node/Bash) +
     `src/uwu/mcp.py` (server lifecycle); `uwu sandbox`/`uwu mcp` wired in CLI.
@@ -77,5 +89,7 @@ uv run python -m tests.validate_schemas
 ```
 
 ## Blockers
-- None. CI green; M3 approved by human; G1 accepted.
+- None. CI green; M3 approved by human; G1 accepted; M2 acceptance recorded.
+- Note (non-blocking): Ollama's runner bootstrap discovery reported 0 GPU
+  devices on this host (CPU inference); unrelated to Orion.
 - Next milestone: M4 (notebook server + `uwu_evidence` full; acceptance G2).
