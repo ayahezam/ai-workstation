@@ -51,6 +51,8 @@ jobs:
           docker pull node:22-slim
           docker pull ubuntu:24.04
           docker pull ghcr.io/mostlygeek/llama-swap:cpu
+      - name: build sandbox image
+        run: docker build -t uwu-sandbox:latest ./sandbox
       - name: pytest (integration)
         run: env -u PYTHONPATH uv run pytest -m "integration" -v
 
