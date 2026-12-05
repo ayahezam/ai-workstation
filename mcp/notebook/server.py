@@ -367,7 +367,7 @@ def run_cell(path: str, index: int) -> str:
         raise ValueError("No code cells to run")
 
     run_id = _run_dir().name
-    results, sandbox_output = _run_notebook_cells_in_sandbox(nb_path, code_indices, run_id)
+    results, _sandbox_output = _run_notebook_cells_in_sandbox(nb_path, code_indices, run_id)
 
     # Get the result for the requested cell
     exit_code, outputs = results.get(index, (1, []))
@@ -429,14 +429,13 @@ def run_all(path: str) -> str:
         return "No code cells to run"
 
     run_id = _run_dir().name
-    results, sandbox_output = _run_notebook_cells_in_sandbox(nb_path, code_indices, run_id)
+    results, _sandbox_output = _run_notebook_cells_in_sandbox(nb_path, code_indices, run_id)
 
     nb = _read_notebook(nb_path)
     results_list = []
 
     for idx in code_indices:
         exit_code, outputs = results.get(idx, (1, []))
-        cell = nb.cells[idx]
 
         result = f"Cell {idx}: exit={exit_code}"
 
