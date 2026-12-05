@@ -24,6 +24,7 @@ browser = [
     { name = "playwright" },
 ]
 dev = [
+    { name = "mcp" },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "ruff" },
@@ -48,6 +49,7 @@ requires-dist = [
     { name = "jinja2", specifier = ">=3.1" },
     { name = "jsonschema", specifier = ">=4.0" },
     { name = "jupyter-client", marker = "extra == 'notebook'", specifier = ">=8.0" },
+    { name = "mcp", marker = "extra == 'dev'", specifier = ">=1.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.0" },
     { name = "nbformat", marker = "extra == 'notebook'", specifier = ">=5.0" },
     { name = "playwright", marker = "extra == 'browser'", specifier = ">=1.40" },

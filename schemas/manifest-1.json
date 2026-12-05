@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orion.local/schemas/manifest-1.json",
+  "title": "MCP server manifest (C2/1)",
+  "description": "Declares an MCP server's tools, permission tier, output cap, transport and entrypoint.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "transport", "tools", "tier", "output_cap", "entrypoint"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "transport": { "const": "stdio" },
+    "tools": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$" }
+    },
+    "tier": { "enum": ["T0", "T1", "T2", "T3", "T4"] },
+    "output_cap": { "type": "integer", "minimum": 1, "default": 8192 },
+    "entrypoint": { "type": "string", "minLength": 1 }
+  }
+}

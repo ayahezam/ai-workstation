@@ -1,0 +1,12 @@
+name: workspace
+transport: stdio
+tools:
+  - workspace.read
+  - workspace.write
+  - workspace.list
+  - workspace.search
+  - workspace.git_status
+  - workspace.git_diff
+tier: T1
+output_cap: 8192
+entrypoint: python -m mcp.workspace.server

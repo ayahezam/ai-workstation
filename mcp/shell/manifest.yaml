@@ -1,0 +1,7 @@
+name: shell
+transport: stdio
+tools:
+  - shell.run
+tier: T2
+output_cap: 8192
+entrypoint: python -m mcp.shell.server

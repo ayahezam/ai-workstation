@@ -8,6 +8,16 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+OUTPUT_CAP = 8192
+
+
+def truncate_output(text: str, cap: int = OUTPUT_CAP, full_log_path: str | None = None) -> str:
+    """Truncate text to cap chars, appending a marker with full-log path."""
+    if len(text) <= cap:
+        return text
+    marker = "\n...[truncated; full output: " + (full_log_path or "see runs/") + "]"
+    return text[:cap] + marker
+
 
 def container_user() -> str:
     """Return the host UID:GID for container --user.
@@ -208,7 +218,9 @@ def run_sandbox(
 
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        return result.returncode, result.stdout, result.stderr
+        stdout = truncate_output(result.stdout)
+        stderr = truncate_output(result.stderr)
+        return result.returncode, stdout, stderr
     except subprocess.TimeoutExpired:
         # Try to kill the container
         subprocess.run(["docker", "kill", container_name], capture_output=True)

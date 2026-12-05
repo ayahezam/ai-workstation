@@ -1,0 +1,19 @@
+services:
+  sandbox:
+    build: .
+    user: "1000:1000"
+    volumes:
+      - ./:/workspace
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=100m
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 4g
+    networks: []
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

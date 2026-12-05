@@ -38,6 +38,7 @@ def main() -> int:
     workstation = _load_schema("workstation-yaml-1.json")
     profile = _load_schema("profile-1.json")
     evidence = _load_schema("evidence-1.json")
+    manifest = _load_schema("manifest-1.json")
 
     problems: list[str] = []
     checked = 0
@@ -58,6 +59,12 @@ def main() -> int:
     for path in sorted((ROOT / "evals" / "fixtures" / "evidence").glob("*.json")):
         checked += 1
         problems += _validate(str(path.relative_to(ROOT)), evidence, json.loads(path.read_text()))
+
+    for path in sorted((ROOT / "mcp").rglob("manifest.yaml")):
+        checked += 1
+        problems += _validate(
+            str(path.relative_to(ROOT)), manifest, yaml.safe_load(path.read_text())
+        )
 
     if problems:
         print(f"validate_schemas: {len(problems)} error(s) across {checked} file(s):")
