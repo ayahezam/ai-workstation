@@ -221,11 +221,13 @@ def start_gateway_container(config_path: Path, hardware: str | None = None) -> t
     # Add GPU flags for GPU tiers
     cmd.extend(_get_gpu_flags(hardware))
 
-    # Environment for API keys (from .env or host env)
+    # Environment for API keys (from .env or host env). Only non-empty values
+    # are passed so local mode carries no provider key names at all (C1/D7).
     env_vars = _load_env_file()
     for key in ["GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY", "LLAMA_SWAP_KEY"]:
         value = env_vars.get(key) or os.environ.get(key, "")
-        cmd.extend(["-e", f"{key}={value}"])
+        if value:
+            cmd.extend(["-e", f"{key}={value}"])
 
     cmd.extend(
         [
@@ -307,10 +309,11 @@ def get_gateway_listener() -> tuple[str, int] | None:
             timeout=5,
         )
         for line in result.stdout.splitlines():
-            if "llama-swap" in line or ":4000" in line:
+            if "llama-swap" in line or f":{GATEWAY_PORT}" in line:
                 parts = line.split()
-                if len(parts) >= 5:
-                    addr = parts[4]
+                # ss columns: State Recv-Q Send-Q Local-Address:Port Peer-Address:Port [Process]
+                if len(parts) >= 4:
+                    addr = parts[3]
                     if addr.startswith("127.0.0.1:") or addr.startswith("localhost:"):
                         port = int(addr.split(":")[-1])
                         return ("127.0.0.1", port)

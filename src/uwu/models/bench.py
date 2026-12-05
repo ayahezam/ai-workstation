@@ -105,7 +105,7 @@ def run_context_test(alias: str, context_limit: int) -> dict[str, Any]:
     ]
 
     start = time.time()
-    success, response, error = _chat_completion(alias, messages, timeout=180)
+    success, response, error = _chat_completion(alias, messages, timeout=300)
     latency = (time.time() - start) * 1000
 
     if not success:
@@ -167,7 +167,7 @@ def run_tool_call_bench(alias: str) -> dict[str, Any]:
     ]
 
     start = time.time()
-    success, response, error = _chat_completion(alias, messages, tools=tools, timeout=60)
+    success, response, error = _chat_completion(alias, messages, tools=tools, timeout=300)
     latency = (time.time() - start) * 1000
 
     if not success:

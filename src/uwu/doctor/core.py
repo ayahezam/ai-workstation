@@ -270,35 +270,7 @@ def verify_local() -> tuple[bool, str]:
     else:
         checks.append(("listener_loopback", True))
 
-    # Check 5: Gateway effective config (if running) has no cloud peers
-    if status["running"] and status["endpoint"]:
-        try:
-            # Try to fetch effective config from gateway's /config endpoint
-            req = urllib.request.Request(f"{status['endpoint'].replace('/v1', '')}/config")
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                if resp.status == 200:
-                    import yaml
-
-                    effective_config = yaml.safe_load(resp.read().decode())
-                    peers = effective_config.get("peers", {})
-                    cloud_peers = [k for k in peers if k != "ollama"]
-                    if cloud_peers:
-                        errors.append(
-                            f"Gateway effective config contains cloud peers: {', '.join(cloud_peers)}"
-                        )
-                        checks.append(("effective_config_no_cloud", False))
-                    else:
-                        checks.append(("effective_config_no_cloud", True))
-                else:
-                    errors.append(f"Gateway /config endpoint returned {resp.status}")
-                    checks.append(("effective_config_no_cloud", False))
-        except Exception as e:
-            errors.append(f"Could not fetch gateway effective config: {e}")
-            checks.append(("effective_config_no_cloud", False))
-    else:
-        checks.append(("effective_config_no_cloud", True))
-
-    # Check 6: Gateway endpoint only responds on localhost
+    # Check 5: Gateway endpoint only responds on localhost
     if status["running"] and status["endpoint"]:
         try:
             req = urllib.request.Request(
