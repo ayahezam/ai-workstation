@@ -18,13 +18,14 @@ def cap_output(
     run_dir: Path | None = None,
     name: str = "output",
 ) -> str:
-    """Cap ``text`` to ``cap`` chars, saving the full output under ``runs/``.
+    """Cap ``text`` to ``cap`` **bytes**, saving the full output under ``runs/``.
 
     When ``run_dir`` is given the full text is written to
     ``run_dir/logs/<name>.log`` and the truncation marker carries that real path.
-    The returned string (text + marker) never exceeds ``cap`` characters.
+    The returned string (text + marker) never exceeds ``cap`` UTF-8 bytes.
     """
-    if len(text) <= cap:
+    data = text.encode("utf-8")
+    if len(data) <= cap:
         return text
     if run_dir is not None:
         logs = Path(run_dir) / "logs"
@@ -34,8 +35,8 @@ def cap_output(
         marker = f"\n...[truncated; full output: {path}]"
     else:
         marker = "\n...[truncated; full output: see runs/]"
-    keep = max(0, cap - len(marker))
-    return text[:keep] + marker
+    keep = max(0, cap - len(marker.encode("utf-8")))
+    return data[:keep].decode("utf-8", errors="ignore") + marker
 
 
 def _runs_root(project_root: Path) -> Path:

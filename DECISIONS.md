@@ -223,3 +223,7 @@ A contract change needs an entry here **and** a major version bump.
   traversal, symlink escape, output cap + full-log path, workspace/shell tool
   behavior, and evidence-vs-schema validation. Local root session still fails
   the two allow_write integration tests per D14; CI (non-root) passes.
+- Follow-up: cap is byte-based and full output is always saved under `runs/`
+  (plain sandbox runs auto-create a run); workspace server denies secret content
+  (private keys, AKIA/AIza/sk-, API-key patterns), not just filenames. G1 (run
+  from Kilo) is a manual author step, not CI-verifiable.

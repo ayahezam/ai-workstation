@@ -216,7 +216,9 @@ def run_sandbox(
 
     try:
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
-        run_dir = (project_root / "runs" / run_id) if run_id else None
+        if run_id is None:
+            run_id = uuid.uuid4().hex[:12]
+        run_dir = project_root / "runs" / run_id
         stdout = cap_output(result.stdout, run_dir=run_dir, name=f"{container_name}-stdout")
         stderr = cap_output(result.stderr, run_dir=run_dir, name=f"{container_name}-stderr")
         return result.returncode, stdout, stderr

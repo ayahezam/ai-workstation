@@ -54,11 +54,13 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
     net gated behind C5 T3 `--approve-network`. Tests added for all three.
   - Feature completion (D16): `mcp/workspace` (read/write/list/search/git_*) +
     `mcp/shell` (run in sandbox) servers with `manifest.yaml`; shared
-    `src/uwu/evidence/` (C4, schema-valid steps); output cap (8 KB) saving full
-    output under `runs/<id>/logs/`; `schemas/manifest-1.json` (C2) + validation;
-    `sandbox/Dockerfile` + `compose.yaml`; `docs/clients/kilo.md`; `mcp` SDK
-    pinned 2.3.0. Security/behavior tests added (denied filenames, traversal,
-    symlink, cap, workspace/shell tools, evidence-vs-schema).
+    `src/uwu/evidence/` (C4, schema-valid steps); output cap (8 KB, byte-based)
+    saving full output under `runs/<id>/logs/` (always, incl. plain sandbox runs);
+    secret-content denial in workspace (private keys, AKIA/AIza/sk-, API-key
+    patterns); `schemas/manifest-1.json` (C2) + validation; `sandbox/Dockerfile` +
+    `compose.yaml`; `docs/clients/kilo.md`; `mcp` SDK pinned 2.3.0. Security/
+    behavior tests added (denied filenames, secret contents, traversal, symlink,
+    cap + full-log path, workspace/shell tools, evidence-vs-schema).
 
 ## Resume commands (for M3)
 ```
@@ -75,5 +77,7 @@ uv run python -m tests.validate_schemas
 ```
 
 ## Blockers
-- None. CI green confirmed (run `47433428412`).
-- M3 CHECKPOINT: stop for human review (G1 from Kilo) before starting M4.
+- None. CI green confirmed (run `47526335093`).
+- M3 CHECKPOINT: stop for human review before starting M4.
+- G1 (run from Kilo) is a **manual author-machine** acceptance step; it cannot be
+  verified in CI. Guide: `docs/clients/kilo.md`.

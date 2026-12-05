@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from uwu.evidence import OUTPUT_CAP, record_step, start_run
+from uwu.evidence import cap_output, record_step, start_run
 from uwu.sandbox import run_sandbox
 
 try:
@@ -32,7 +32,7 @@ def run(command: str, lang: str = "bash") -> str:
         status="ok" if rc == 0 else "error",
     )
     combined = f"exit={rc}\nstdout:\n{out}\nstderr:\n{err}"
-    return combined[:OUTPUT_CAP]
+    return cap_output(combined, run_dir=project_root / "runs" / run_id, name="shell")
 
 
 if mcp is not None:
