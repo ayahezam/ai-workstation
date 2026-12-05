@@ -3,12 +3,12 @@
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
 ## Now
-- Milestone: **M3 — implemented** (sandbox + MCP, commit `1d02df4`). Security
-  fixes D14 (host UID) + D15 (workspace_root confinement, MCP env names-only, C5
-  T3 net gate). Feature completion D16: `mcp/workspace` + `mcp/shell` servers,
-  shared `uwu_evidence` (C4), output cap + full-log under `runs/`, manifest schema
-  (C2), Dockerfile/Compose, kilo docs. **CI green.**
-- Next: M3 CHECKPOINT / human review (G1 from Kilo) before M4.
+- Milestone: **M3 — DONE (approved by human).** Sandbox + MCP implemented
+  (D14 host UID, D15 security fixes, D16 feature completion: `mcp/workspace` +
+  `mcp/shell`, `uwu_evidence` C4, byte-based output cap with `runs/` logs,
+  secret-content denial, manifest schema C2, Dockerfile/Compose, kilo docs).
+  **CI green; G1 accepted by human.**
+- Next: start **M4** (`uwu_evidence` full + `notebook` server; acceptance G2).
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
@@ -43,7 +43,7 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Integration tests: `tests/test_gateway.py` covers config generation, validation, verify_local, mock server.
   - `MODULES.md` updated with llama-swap v277 (2026-11-27).
   - Commit `23f46f6`, tag `v0.1.0-M2` pushed. CI green.
-- **M3 (in progress):**
+- **M3 — DONE (approved):**
   - `src/uwu/sandbox.py` (ephemeral hardened containers: Python/Node/Bash) +
     `src/uwu/mcp.py` (server lifecycle); `uwu sandbox`/`uwu mcp` wired in CLI.
   - Schemas/templates extended with `sandbox`/`mcp` sections; tests added.
@@ -77,7 +77,5 @@ uv run python -m tests.validate_schemas
 ```
 
 ## Blockers
-- None. CI green confirmed (run `47526335093`).
-- M3 CHECKPOINT: stop for human review before starting M4.
-- G1 (run from Kilo) is a **manual author-machine** acceptance step; it cannot be
-  verified in CI. Guide: `docs/clients/kilo.md`.
+- None. CI green; M3 approved by human; G1 accepted.
+- Next milestone: M4 (notebook server + `uwu_evidence` full; acceptance G2).
