@@ -22,6 +22,13 @@ GENERATED_DIR = _repo_root() / "gateway" / "generated"
 PROVIDERS_FILE = _repo_root() / "gateway" / "providers.yaml"
 ENV_FILE = _repo_root() / ".env"
 
+# C1 endpoint. llama-swap has no `listen` config key, so the address is passed
+# on the command line (`-listen`). Loopback only (D7 hardening).
+GATEWAY_HOST = "127.0.0.1"
+GATEWAY_PORT = 4000
+GATEWAY_LISTEN = f"{GATEWAY_HOST}:{GATEWAY_PORT}"
+GATEWAY_ENDPOINT = f"http://{GATEWAY_LISTEN}/v1"
+
 
 def _load_env_file() -> dict[str, str]:
     """Load environment variables from .env file."""
@@ -152,16 +159,22 @@ def gateway_container_running() -> bool:
 
 
 def _get_gpu_flags(hardware: str) -> list[str]:
-    """Get Docker GPU flags for hardware tier."""
-    if hardware.startswith("vram-"):
-        return ["--gpus", "all"]
+    """Docker GPU flags for hardware tier.
+
+    The gateway only *proxies* to Ollama (which performs GPU inference), so it
+    never runs a local inference server and needs no GPU access. Returning no
+    flags keeps the container's isolation tight (no --gpus) for every tier.
+    """
     return []
 
 
 def _get_container_image(hardware: str) -> str:
-    """Get the appropriate llama-swap container image for hardware tier."""
-    if hardware.startswith("vram-"):
-        return "ghcr.io/mostlygeek/llama-swap:unified-cuda13"
+    """Container image for the gateway.
+
+    A CPU image is sufficient for every tier because llama-swap only proxies to
+    Ollama; this also avoids pulling a multi-GB CUDA image. Local llama.cpp
+    backends (future) can opt into a CUDA image.
+    """
     return "ghcr.io/mostlygeek/llama-swap:cpu"
 
 
@@ -219,6 +232,8 @@ def start_gateway_container(config_path: Path, hardware: str | None = None) -> t
             _get_container_image(hardware),  # Hardware-appropriate image
             "-config",
             "/config.yaml",
+            "-listen",
+            GATEWAY_LISTEN,  # loopback only (no `listen` config key in llama-swap)
         ]
     )
 
@@ -270,7 +285,7 @@ def gateway_status() -> dict[str, Any]:
         "hardware": active_hardware,
         "config_exists": config_path.exists(),
         "config_path": str(config_path),
-        "endpoint": "http://127.0.0.1:4000/v1" if running else None,
+        "endpoint": GATEWAY_ENDPOINT if running else None,
     }
 
 

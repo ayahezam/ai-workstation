@@ -61,12 +61,18 @@ def test_gateway_config_generation():
 
     content = config_path.read_text()
     assert "ollama" in content
-    assert "127.0.0.1:11434" in content
+    # proxy must be the base URL without /v1 (llama-swap appends the request path)
+    assert 'proxy: "http://127.0.0.1:11434"' in content
     assert "qwen3:4b" in content
+    # C1 aliases are realized as selectors pinned to the Ollama peer model
+    assert "selectors:" in content
+    assert '"fast":' in content
+    assert '"ollama/qwen3:4b"' in content
     assert "gemini" not in content
     assert "groq" not in content
     assert "openrouter" not in content
-    assert 'listen: "127.0.0.1:4000"' in content
+    # llama-swap has no `listen` config key; the address is passed via -listen
+    assert "listen:" not in content
 
 
 @pytest.mark.integration

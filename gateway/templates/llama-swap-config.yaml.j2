@@ -3,10 +3,13 @@
 # into gateway/generated/config.yaml (git-ignored).
 # DO NOT EDIT THE GENERATED FILE DIRECTLY.
 
-# Local models via Ollama peer (host networking reaches Ollama on 127.0.0.1:11434)
+# Local models via Ollama peer (host networking reaches Ollama on 127.0.0.1:11434).
+# NOTE: `proxy` is the base URL WITHOUT a version path — llama-swap appends the
+# request path (e.g. /v1/chat/completions) to it. Including /v1 here would
+# double-prefix the path and break routing.
 peers:
   ollama:
-    proxy: "http://127.0.0.1:11434/v1"
+    proxy: "http://127.0.0.1:11434"
     models:
       {% for alias, target in hardware_aliases.items() %}
       - "{{ target.ollama_tag }}"
@@ -21,6 +24,18 @@ peers:
       responseHeader: 300
       tlsHandshake: 5
       idleConn: 90
+
+# C1 aliases: clients request aliases only (fast, coder, heavy, embed, vision,
+# smart). llama-swap has no top-level `aliases:` map, so each C1 alias is a
+# `selector` (a virtual model ID) pinned to the Ollama peer model. This keeps
+# the client contract alias-only while routing to the concrete Ollama tag.
+selectors:
+  {% for alias, target in hardware_aliases.items() %}
+  "{{ alias }}":
+    strategy: pin
+    targets:
+      - "ollama/{{ target.ollama_tag }}"
+  {% endfor %}
 
 # Cloud peers (hybrid mode only)
 {% if mode == 'hybrid' %}
@@ -49,8 +64,9 @@ apiKeys:
   - "${env.LLAMA_SWAP_KEY}"
 {% endif %}
 
-# Listen on localhost only (host networking mode)
-listen: "127.0.0.1:4000"
+# NOTE: the listen address is passed on the command line
+# (`-listen 127.0.0.1:4000`). llama-swap has no `listen` config key, so it is
+# intentionally not set here.
 
 # Health check settings
 healthCheckTimeout: 300
