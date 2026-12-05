@@ -205,14 +205,15 @@ A contract change needs an entry here **and** a major version bump.
 - Context: reviewer found M3 acceptance unmet — no workspace/shell servers,
   no shared evidence, no output cap, no manifest schema, no Dockerfile/Compose,
   no kilo docs; and a second pass found evidence steps not matching
-  `evidence-1.json` (`n`/`type`), cap counting chars with marker beyond cap and
+  `evidence-1.json` (`n`/`type`), the prior cap counting characters (not bytes)
+  with the marker beyond the cap and
   no full-log path, servers not recording evidence, and stale docs.
 - Choice:
   - `schemas/manifest-1.json` (C2) + `mcp/workspace`, `mcp/shell` servers
     (FastMCP/stdio, `manifest.yaml`, denied filenames, path+symlink confinement,
     secret-pattern deny, `shell.run` via `run_sandbox`).
   - `src/uwu/evidence/` (C4): `start_run`/`record_step` write schema-valid steps
-    (`n`, `type`, `text`, `verified`, `log`); `cap_output` caps to `cap` chars
+    (`n`, `type`, `text`, `verified`, `log`); `cap_output` caps to `cap` **bytes**
     and saves the full output to `runs/<id>/logs/<name>.log` with the real path
     in the marker; `run_sandbox(..., run_id=...)` uses it.
   - Both servers call the evidence recorder; `mcp` pinned to 2.3.0 (dev extra).
