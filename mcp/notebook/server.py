@@ -199,8 +199,10 @@ finally:
 
     # Parse results from stdout
     results = {}
+    found_results = False
     for line in stdout.split("\n"):
         if line.startswith("RESULTS: "):
+            found_results = True
             try:
                 data = json.loads(line[9:])
                 for idx_str, result in data.items():
@@ -256,6 +258,28 @@ finally:
                         ],
                     )
                 break
+
+    # If no RESULTS line found, sandbox likely failed to start or crashed
+    if not found_results:
+        error_msg = (
+            stderr.strip()
+            if stderr.strip()
+            else f"Sandbox exited with code {exit_code} (no RESULTS output)"
+        )
+        if exit_code == 124:
+            error_msg = f"Sandbox timed out: {error_msg}"
+        for idx in cell_indices:
+            results[idx] = (
+                exit_code,
+                [
+                    new_output(
+                        "error",
+                        ename="SandboxError",
+                        evalue=error_msg,
+                        traceback=[],
+                    )
+                ],
+            )
 
     return results, stdout + stderr
 
