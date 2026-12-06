@@ -244,7 +244,17 @@ finally:
             except Exception as e:
                 # Parsing failed - return error for all requested cells
                 for idx in cell_indices:
-                    results[idx] = (1, [new_output("error", ename="ParseError", evalue=f"Failed to parse sandbox results: {e}", traceback=[str(e)])])
+                    results[idx] = (
+                        1,
+                        [
+                            new_output(
+                                "error",
+                                ename="ParseError",
+                                evalue=f"Failed to parse sandbox results: {e}",
+                                traceback=[str(e)],
+                            )
+                        ],
+                    )
                 break
 
     return results, stdout + stderr
