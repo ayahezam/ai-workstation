@@ -82,7 +82,7 @@ def _run_notebook_cells_in_sandbox(
     nb_path: Path, cell_indices: list[int], run_id: str
 ) -> tuple[dict[int, tuple[int, list[Any]]], str]:
     """Run multiple notebook cells in a single kernel session in the sandbox.
-    
+
     Returns:
         Dict mapping cell_index -> (exit_code, outputs)
         Combined stdout/stderr from sandbox
@@ -210,29 +210,36 @@ finally:
                     for o in result["outputs"]:
                         # Reconstruct output objects
                         from nbformat.v4 import new_output
+
                         output_type = o.pop("output_type")
                         if output_type == "stream":
                             outputs.append(new_output("stream", name=o["name"], text=o["text"]))
                         elif output_type == "execute_result":
-                            outputs.append(new_output(
-                                "execute_result",
-                                execution_count=o.get("execution_count"),
-                                data=o.get("data", {}),
-                                metadata=o.get("metadata", {})
-                            ))
+                            outputs.append(
+                                new_output(
+                                    "execute_result",
+                                    execution_count=o.get("execution_count"),
+                                    data=o.get("data", {}),
+                                    metadata=o.get("metadata", {}),
+                                )
+                            )
                         elif output_type == "display_data":
-                            outputs.append(new_output(
-                                "display_data",
-                                data=o.get("data", {}),
-                                metadata=o.get("metadata", {})
-                            ))
+                            outputs.append(
+                                new_output(
+                                    "display_data",
+                                    data=o.get("data", {}),
+                                    metadata=o.get("metadata", {}),
+                                )
+                            )
                         elif output_type == "error":
-                            outputs.append(new_output(
-                                "error",
-                                ename=o.get("ename", "Error"),
-                                evalue=o.get("evalue", ""),
-                                traceback=o.get("traceback", [])
-                            ))
+                            outputs.append(
+                                new_output(
+                                    "error",
+                                    ename=o.get("ename", "Error"),
+                                    evalue=o.get("evalue", ""),
+                                    traceback=o.get("traceback", []),
+                                )
+                            )
                     results[idx] = (exit_code, outputs)
             except Exception:
                 pass
@@ -345,13 +352,15 @@ def edit_cell(path: str, index: int, cell_type: str, source: str) -> str:
 
     _write_notebook(nb, nb_path)
     msg = f"Cell {index} {action} as {cell_type}"
-    _record("notebook.edit_cell", {"path": path, "index": index, "cell_type": cell_type}, output=msg)
+    _record(
+        "notebook.edit_cell", {"path": path, "index": index, "cell_type": cell_type}, output=msg
+    )
     return msg
 
 
 def run_cell(path: str, index: int) -> str:
     """Run a single code cell and return its outputs.
-    
+
     Executes all previous code cells first to build up kernel state.
     """
     nb_path = _resolve_notebook(path)
