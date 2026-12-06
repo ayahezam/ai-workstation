@@ -422,3 +422,51 @@ def test_evidence_note_step():
 
         errors = validate_manifest(project_root, run_id, load_evidence_schema())
         assert errors == []
+
+
+@pytest.mark.integration
+def test_notebook_g2_fixture_end_to_end():
+    """End-to-end test of G2 fixture: run buggy notebook, verify bugs, run fixed notebook."""
+    import shutil
+
+    from mcp.notebook.server import run_all
+
+    with tempfile.TemporaryDirectory() as d:
+        _set_root(d)
+        
+        # Test BUGGY version (g2.ipynb)
+        shutil.copy("evals/golden/g2.ipynb", Path(d) / "g2.ipynb")
+        
+        # Run all cells - should hit both bugs
+        result = run_all("g2.ipynb")
+        
+        # Cell 1 (imports): should succeed
+        assert "Cell 1: exit=0" in result
+        assert "Raw data:" in result
+        
+        # Cell 2 (clean_data): should succeed but show NaN fill
+        assert "Cell 2: exit=0" in result
+        assert "Price mean used for fillna: nan" in result
+        
+        # Cell 3 (compute): catches ZeroDivisionError and prints it, exits 0
+        assert "Cell 3: exit=0" in result
+        assert "ZeroDivisionError" in result
+        
+        # Verify kernel state persisted - df_clean from cell 2 available in cell 3
+        # (the error message references df_clean)
+        assert "df_clean" in result or "ERROR" in result
+        
+        # Now test FIXED version (g2_fixed.ipynb)
+        shutil.copy("evals/golden/g2_fixed.ipynb", Path(d) / "g2_fixed.ipynb")
+        
+        result = run_all("g2_fixed.ipynb")
+        
+        # All cells should succeed
+        assert "Cell 1: exit=0" in result
+        assert "Cell 2: exit=0" in result
+        assert "Cell 3: exit=0" in result
+        
+        # Verify fixes worked
+        assert "Price median used for fillna: 200.0" in result
+        assert "Success! No runtime errors." in result
+        assert "NaN" in result  # avg_price_per_unit is NaN for zero quantities
