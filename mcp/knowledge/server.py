@@ -21,6 +21,12 @@ mcp = FastMCP("knowledge") if FastMCP else None
 
 _RUN_ID: str | None = None
 _DIM = 256
+_SECRET_PATTERNS = [
+    r"AKIA[0-9A-Z]{16}",
+    r"AIza[0-9A-Za-z_-]{35}",
+    r"sk-[A-Za-z0-9]{20,}",
+    r"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----",
+]
 
 
 def _root() -> Path:
@@ -103,6 +109,8 @@ def _chunk_text(text: str, size: int, overlap: int) -> list[str]:
 
 
 def _read_file(path: Path) -> str:
+    if path.suffix.lower() == ".pdf":
+        return ""  # PDF parsing not supported; reject explicitly
     try:
         return path.read_text(errors="replace")
     except Exception:

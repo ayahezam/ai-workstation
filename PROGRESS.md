@@ -15,7 +15,7 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Updated `docs/clients/kilo.md` with notebook server
   - **G2 golden task fixture fixed**: `evals/golden/g2.ipynb` has real bugs (NaN mean with skipna=False, ZeroDivisionError in scalar loop); `g2_fixed.ipynb` demonstrates fixes
 - **All tests pass**: `make check` green (97 passed), `pytest -m integration` 27 passed.
-- Next: start **M5** (`knowledge` server; acceptance G3).
+- Next: complete M5 acceptance (G3 fixture + tests).
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
@@ -107,6 +107,6 @@ uv run python -m tests.validate_schemas
 
 ## Blockers
 - None. CI green; M4 complete; G2 fixture ready.
-- Next milestone: M5 (knowledge server; acceptance G3).
+- M5 in progress: knowledge server implemented, acceptance pending.
 
 (End of file - total 120 lines)
