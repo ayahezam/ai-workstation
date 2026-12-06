@@ -1,8 +1,10 @@
 name: knowledge
-version: 0.1.0
-contract: C2
+transport: stdio
 tools:
-  - ingest
-  - search
-  - get
-  - delete
+  - knowledge.ingest
+  - knowledge.search
+  - knowledge.get
+  - knowledge.delete
+tier: T2
+output_cap: 8192
+entrypoint: python -m mcp.knowledge.server

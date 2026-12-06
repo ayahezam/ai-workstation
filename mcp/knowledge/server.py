@@ -1,4 +1,5 @@
 """Knowledge MCP server (C2)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -122,7 +123,15 @@ def ingest(paths: list[str], chunk_size: int = 500, overlap: int = 50) -> str:
         files = []
         if target.is_dir():
             for f in target.rglob("*"):
-                if f.is_file() and f.suffix.lower() in {".md", ".py", ".ts", ".js", ".txt", ".pdf", ".rst"}:
+                if f.is_file() and f.suffix.lower() in {
+                    ".md",
+                    ".py",
+                    ".ts",
+                    ".js",
+                    ".txt",
+                    ".pdf",
+                    ".rst",
+                }:
                     files.append(f)
         elif target.is_file():
             files.append(target)
@@ -145,7 +154,11 @@ def ingest(paths: list[str], chunk_size: int = 500, overlap: int = 50) -> str:
     conn.commit()
     conn.close()
     msg = f"Ingested {len(doc_ids)} docs, {total} chunks"
-    _record("knowledge.ingest", {"paths": paths, "chunk_size": chunk_size, "overlap": overlap}, output=msg)
+    _record(
+        "knowledge.ingest",
+        {"paths": paths, "chunk_size": chunk_size, "overlap": overlap},
+        output=msg,
+    )
     return cap_output(msg, run_dir=_run_dir(), name="ingest")
 
 
@@ -160,9 +173,13 @@ def search(query: str, top_k: int = 5, filter: str | None = None) -> str:
             (query,),
         ).fetchall()
     except Exception:
-        rows = conn.execute("SELECT id, doc_id, path, chunk_index, text, embedding FROM chunks").fetchall()
+        rows = conn.execute(
+            "SELECT id, doc_id, path, chunk_index, text, embedding FROM chunks"
+        ).fetchall()
     if not rows:
-        rows = conn.execute("SELECT id, doc_id, path, chunk_index, text, embedding FROM chunks").fetchall()
+        rows = conn.execute(
+            "SELECT id, doc_id, path, chunk_index, text, embedding FROM chunks"
+        ).fetchall()
     # filter
     if filter:
         rows = [r for r in rows if filter in r[2]]
