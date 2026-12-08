@@ -123,7 +123,7 @@ def ingest(paths: list[str], chunk_size: int = 500, overlap: int = 50) -> str:
     total = 0
     doc_ids = []
     for p in paths:
-        target = (root / p).resolve() if not Path(p).is_absolute() else Path(p)
+        target = (root / p).resolve() if not Path(p).is_absolute() else Path(p).resolve()
         try:
             target.relative_to(root)
         except ValueError:
@@ -147,9 +147,12 @@ def ingest(paths: list[str], chunk_size: int = 500, overlap: int = 50) -> str:
             text = _read_file(f)
             if not text.strip():
                 continue
+            if any(re.search(pat, text) for pat in _SECRET_PATTERNS):
+                continue
+            rel = str(f.relative_to(root)) if f.is_relative_to(root) else str(f)
+            conn.execute("DELETE FROM chunks WHERE path = ?", (rel,))
             doc_id = str(uuid.uuid4())
             doc_ids.append(doc_id)
-            rel = str(f.relative_to(root)) if f.is_relative_to(root) else str(f)
             chunks = _chunk_text(text, chunk_size, overlap)
             for idx, ch in enumerate(chunks):
                 cid = f"{doc_id}:{idx}"
