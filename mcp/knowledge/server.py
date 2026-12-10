@@ -7,8 +7,11 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import uuid
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from uwu.evidence import cap_output, record_step, start_run
 
@@ -21,12 +24,22 @@ mcp = FastMCP("knowledge") if FastMCP else None
 
 _RUN_ID: str | None = None
 _DIM = 256
-_SECRET_PATTERNS = [
-    r"AKIA[0-9A-Z]{16}",
-    r"AIza[0-9A-Za-z_-]{35}",
-    r"sk-[A-Za-z0-9]{20,}",
-    r"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----",
-]
+try:
+    from mcp.workspace.server import _has_secret
+except Exception:
+    import re as _re
+
+    def _has_secret(text):
+        return any(
+            _re.search(p, text)
+            for p in [
+                r"AKIA[0-9A-Z]{16}",
+                r"AIza[0-9A-Za-z_-]{35}",
+                r"sk-[A-Za-z0-9]{20,}",
+                r"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----",
+                r"(?i)\b(api[_-]?key|secret|token|password)\b\s*[:=]\s*\S{8,}",
+            ]
+        )
 
 
 def _root() -> Path:
@@ -55,7 +68,7 @@ def _connect() -> sqlite3.Connection:
     conn = sqlite3.connect(str(_db_path()))
     conn.execute(
         "CREATE TABLE IF NOT EXISTS chunks (id TEXT PRIMARY KEY, doc_id TEXT, path TEXT, "
-        "chunk_index INTEGER, text TEXT, embedding TEXT)"
+        "chunk_index INTEGER, line_start INTEGER, text TEXT, embedding TEXT)"
     )
     conn.execute(
         "CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(id, text, content='chunks', content_rowid='rowid')"
@@ -89,23 +102,34 @@ def _cos(a: list[float], b: list[float]) -> float:
     return sum(x * y for x, y in zip(a, b, strict=False))
 
 
-def _chunk_text(text: str, size: int, overlap: int) -> list[str]:
+def _chunk_with_lines(text: str, size: int, overlap: int) -> list[tuple[str, int]]:
     if size <= 0:
         size = 500
     if overlap < 0:
         overlap = 0
-    words = text.split()
+    words: list[str] = []
+    lines: list[int] = []
+    for i, line in enumerate(text.splitlines(), 1):
+        for w in line.split():
+            words.append(w)
+            lines.append(i)
     if not words:
         return []
     chunks = []
     i = 0
-    while i < len(words):
-        chunk = words[i : i + size]
-        chunks.append(" ".join(chunk))
-        if i + size >= len(words):
+    n = len(words)
+    while i < n:
+        chunk_words = words[i : i + size]
+        start_line = lines[i] if i < n else 1
+        chunks.append((" ".join(chunk_words), start_line))
+        if i + size >= n:
             break
         i += size - overlap if overlap < size else size
     return chunks
+
+
+def _chunk_text(text: str, size: int, overlap: int) -> list[str]:
+    return [c for c, _ in _chunk_with_lines(text, size, overlap)]
 
 
 def _read_file(path: Path) -> str:
@@ -117,13 +141,13 @@ def _read_file(path: Path) -> str:
         return ""
 
 
-def ingest(paths: list[str], chunk_size: int = 500, overlap: int = 50) -> str:
+def index_path(paths: list[str], chunk_size: int = 500, overlap: int = 50) -> str:
     root = _root()
     conn = _connect()
     total = 0
     doc_ids = []
     for p in paths:
-        target = (root / p).resolve() if not Path(p).is_absolute() else Path(p).resolve()
+        target = Path(p).resolve() if Path(p).is_absolute() else (root / p).resolve()
         try:
             target.relative_to(root)
         except ValueError:
@@ -144,33 +168,34 @@ def ingest(paths: list[str], chunk_size: int = 500, overlap: int = 50) -> str:
         elif target.is_file():
             files.append(target)
         for f in files:
+            if f.suffix.lower() == ".pdf":
+                continue  # reject PDFs (no parser)
             text = _read_file(f)
             if not text.strip():
                 continue
-            if any(re.search(pat, text) for pat in _SECRET_PATTERNS):
+            if _has_secret(text):
                 continue
             rel = str(f.relative_to(root)) if f.is_relative_to(root) else str(f)
             conn.execute("DELETE FROM chunks WHERE path = ?", (rel,))
             doc_id = str(uuid.uuid4())
             doc_ids.append(doc_id)
-            chunks = _chunk_text(text, chunk_size, overlap)
-            for idx, ch in enumerate(chunks):
+            for idx, (ch, line) in enumerate(_chunk_with_lines(text, chunk_size, overlap)):
                 cid = f"{doc_id}:{idx}"
                 emb = json.dumps(_embed(ch))
                 conn.execute(
-                    "INSERT INTO chunks(id, doc_id, path, chunk_index, text, embedding) VALUES (?,?,?,?,?,?)",
-                    (cid, doc_id, rel, idx, ch, emb),
+                    "INSERT INTO chunks(id, doc_id, path, chunk_index, line_start, text, embedding) VALUES (?,?,?,?,?,?,?)",
+                    (cid, doc_id, rel, idx, line, ch, emb),
                 )
                 total += 1
     conn.commit()
     conn.close()
-    msg = f"Ingested {len(doc_ids)} docs, {total} chunks"
+    msg = f"Indexed {len(doc_ids)} docs, {total} chunks"
     _record(
-        "knowledge.ingest",
+        "knowledge.index_path",
         {"paths": paths, "chunk_size": chunk_size, "overlap": overlap},
         output=msg,
     )
-    return cap_output(msg, run_dir=_run_dir(), name="ingest")
+    return cap_output(msg, run_dir=_run_dir(), name="index_path")
 
 
 def search(query: str, top_k: int = 5, filter: str | None = None) -> str:
@@ -179,17 +204,17 @@ def search(query: str, top_k: int = 5, filter: str | None = None) -> str:
     # keyword candidates via FTS
     try:
         rows = conn.execute(
-            "SELECT c.id, c.doc_id, c.path, c.chunk_index, c.text, c.embedding FROM chunks c "
+            "SELECT c.id, c.doc_id, c.path, c.chunk_index, c.line_start, c.text, c.embedding FROM chunks c "
             "JOIN chunks_fts f ON f.rowid = c.rowid WHERE chunks_fts MATCH ?",
             (query,),
         ).fetchall()
     except Exception:
         rows = conn.execute(
-            "SELECT id, doc_id, path, chunk_index, text, embedding FROM chunks"
+            "SELECT id, doc_id, path, chunk_index, line_start, text, embedding FROM chunks"
         ).fetchall()
     if not rows:
         rows = conn.execute(
-            "SELECT id, doc_id, path, chunk_index, text, embedding FROM chunks"
+            "SELECT id, doc_id, path, chunk_index, line_start, text, embedding FROM chunks"
         ).fetchall()
     # filter
     if filter:
@@ -197,26 +222,26 @@ def search(query: str, top_k: int = 5, filter: str | None = None) -> str:
     # score hybrid
     scored = []
     for r in rows:
-        emb = json.loads(r[5])
+        emb = json.loads(r[6])
         score = _cos(qemb, emb)
         # keyword boost
-        if query.lower() in r[4].lower():
+        if query.lower() in r[5].lower():
             score += 0.1
         scored.append((score, r))
     scored.sort(key=lambda x: x[0], reverse=True)
     top = scored[:top_k]
     lines = []
     for score, r in top:
-        _cid, doc_id, path, idx, text, _ = r
+        _cid, doc_id, path, _idx, line, text, _ = r
         snippet = text[:300].replace("\n", " ")
-        lines.append(f"[{score:.3f}] {path}:{idx} (doc={doc_id})\n  {snippet}")
+        lines.append(f"[{score:.3f}] {path}:{line} (doc={doc_id})\n  {snippet}")
     out = "\n".join(lines) if lines else "No results"
     conn.close()
     _record("knowledge.search", {"query": query, "top_k": top_k, "filter": filter}, output=out)
     return cap_output(out, run_dir=_run_dir(), name="search")
 
 
-def get(doc_id: str) -> str:
+def get_chunk(doc_id: str) -> str:
     conn = _connect()
     rows = conn.execute(
         "SELECT id, path, chunk_index, text FROM chunks WHERE doc_id = ? ORDER BY chunk_index",
@@ -232,7 +257,7 @@ def get(doc_id: str) -> str:
         out = f"Not found: {doc_id}"
     else:
         out = "\n\n".join(f"[{r[0]}] {r[1]} (chunk {r[2]}):\n{r[3]}" for r in rows)
-    _record("knowledge.get", {"doc_id": doc_id}, output=out)
+    _record("knowledge.get_chunk", {"doc_id": doc_id}, output=out)
     return cap_output(out, run_dir=_run_dir(), name="get")
 
 
@@ -252,10 +277,30 @@ def delete(doc_ids: list[str]) -> str:
     return cap_output(msg, run_dir=_run_dir(), name="delete")
 
 
+def repo_map(path: str = ".") -> str:
+    root = _root()
+    target = Path(path).resolve() if Path(path).is_absolute() else (root / path).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return "path escapes workspace root"
+    lines = []
+    if target.is_file():
+        lines.append(str(target.relative_to(root)))
+    else:
+        for f in sorted(target.rglob("*")):
+            if f.is_file():
+                lines.append(str(f.relative_to(root)))
+    out = "\n".join(lines) if lines else "No files"
+    _record("knowledge.repo_map", {"path": path}, output=out)
+    return cap_output(out, run_dir=_run_dir(), name="repo_map")
+
+
 if mcp is not None:
-    mcp.tool()(ingest)
+    mcp.tool()(index_path)
     mcp.tool()(search)
-    mcp.tool()(get)
+    mcp.tool()(repo_map)
+    mcp.tool()(get_chunk)
     mcp.tool()(delete)
 
 if __name__ == "__main__":

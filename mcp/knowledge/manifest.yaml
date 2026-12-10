@@ -1,9 +1,10 @@
 name: knowledge
 transport: stdio
 tools:
-  - knowledge.ingest
+  - knowledge.index_path
   - knowledge.search
-  - knowledge.get
+  - knowledge.repo_map
+  - knowledge.get_chunk
   - knowledge.delete
 tier: T2
 output_cap: 8192

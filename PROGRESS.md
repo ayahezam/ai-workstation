@@ -2,8 +2,7 @@
 
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
-## Now
-- Milestone: **M4 — DONE (fixed).** `uwu_evidence` full + `notebook` server implemented.
+- **M5 — DONE:** knowledge server tools renamed to `index_path`/`search`/`repo_map`/`get_chunk`; file:line citations; PDF rejection; absolute path confinement; secret deny reused; reindex by path; embed alias documented (local hash embedding, no gateway call). `make check` green (98 passed).
   - `mcp/notebook` server with tools: `list_cells`, `read_cell`, `edit_cell`, `run_cell`, `run_all`, `get_outputs`
   - **Kernel persistence fixed**: cells run in single kernel session in sandbox container; `run_cell` executes all previous cells to build state (variables, imports preserved across cells)
   - Kernel runs inside hardened sandbox (same as `mcp/shell`: non-root, read-only rootfs, no caps, no network, resource limits)
