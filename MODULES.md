@@ -11,7 +11,7 @@ maintainers, fallback, last verified date, risk.
 | shell server | Python MCP SDK 2.3.0 | C2,C4,C5 | Apache-2.0 | 2.3.0 (2026-12-05) | Orion | — | 2026-12-05 | med (sandbox escape) |
 | notebook server | nbformat + jupyter_client | C2,C4 | Apache-2.0 | — | Orion | — | — | med |
 | knowledge server | SQLite + embeddings | C2,C4 | Apache-2.0 | — | Orion | — | — | med |
-| browser server | Playwright + Xvfb/VNC | C2,C4,C5 | Apache-2.0 | — | Orion | — | — | med |
+| browser server | Playwright 1.65.3 + Chromium headless | C2,C4,C5 | Apache-2.0 | 1.65.3 (2026-12-01) | Orion | — | 2026-12-17 | med |
 | reports server | reportlab + python-docx | C2,C4 | Apache-2.0 | — | Orion | — | — | low |
 | desktop server | stub (M9 design only) | C2 | Apache-2.0 | — | Orion | — | — | low |
 | `uwu_evidence` | Python shared lib | C4 | Apache-2.0 | — | Orion | — | 2026-12-05 | low |

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Orion Browser Test Site</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 40px auto; padding: 0 16px; line-height: 1.5; }
+  h1 { font-size: 1.5rem; }
+  form { display: grid; gap: 12px; margin-top: 16px; }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 0.95rem; }
+  input, textarea { padding: 8px; font-size: 1rem; }
+  button#submit { padding: 10px 16px; font-size: 1rem; cursor: pointer; width: fit-content; }
+  #confirmation { display: none; margin-top: 16px; padding: 12px; background: #e7f7ee; border: 1px solid #2e7d32; border-radius: 6px; color: #1b5e20; font-weight: 600; }
+</style>
+<h1>Contact Us</h1>
+<form id="contact-form">
+  <label>
+    Name <input type="text" id="name" name="name" required>
+  </label>
+  <label>
+    Email <input type="email" id="email" name="email" required>
+  </label>
+  <label>
+    Message <textarea id="message" name="message" rows="4"></textarea>
+  </label>
+  <button type="submit" id="submit">Send</button>
+</form>
+<div id="confirmation">Thank you! Your message was received.</div>
+<script>
+  document.getElementById("contact-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    document.getElementById("submit").disabled = true;
+    document.getElementById("confirmation").style.display = "block";
+  });
+</script>

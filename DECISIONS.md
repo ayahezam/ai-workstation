@@ -375,3 +375,29 @@ A contract change needs an entry here **and** a major version bump.
   - Slightly slower per-cell (re-executes earlier cells) but acceptable for
     v0.1; can optimize with true persistent kernel later.
   - Same sandbox hardening maintained (ephemeral container per execution batch).
+
+## D23 — Browser server design: headless Playwright by default (M6)
+- Context: M6 requires browser automation (open/snapshot/click/type/screenshot/close)
+  that is Wayland-safe and never touches the host desktop, with Playwright, an
+  accessibility snapshot first, a domain allowlist, and a throwaway profile.
+- Options:
+  1. Headed browser via Xvfb + VNC inside a container (plan default).
+  2. Headless Playwright Chromium locally by default, optional headed mode
+     (UWU_BROWSER_HEADLESS=false) requiring a display such as Xvfb in a
+     container.
+- Choice: **(2)**. The server launches Chromium headless by default
+  (UWU_BROWSER_HEADLESS=true): no display needed, Wayland-safe, no host
+  desktop, testable in CI without Docker or Xvfb. Set UWU_BROWSER_HEADLESS=false
+  for headed mode (requires Xvfb, e.g. inside a container). The server is
+  container-friendly (entrypoint `python -m mcp.browser.server`).
+- Consequences:
+  - Accessibility via `page.aria_snapshot()` (Playwright Python API) captured on
+    every `open` and via the `snapshot` tool.
+  - Throwaway profile: each session is a fresh incognito browser context
+    (accept_downloads=False, no storage persisted); `close` releases resources.
+  - Domain allowlist (UWU_BROWSER_ALLOWED_DOMAINS, default localhost/127.0.0.1);
+    only http/https URLs allowed.
+  - Manifest tier T3 (network access); screenshots recorded as C4 evidence steps
+    under runs/<id>/screenshots/.
+  - Playwright 1.65.3 + Chromium headless shell (~126 MB) pinned via uv.lock;
+    recorded in MODULES.md. No contract version bump (additive within C2/C4/C5).

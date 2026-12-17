@@ -2,7 +2,8 @@
 
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
-- **M5 — DONE:** knowledge server tools renamed to `index_path`/`search`/`repo_map`/`get_chunk`; file:line citations; PDF rejection; absolute path confinement; secret deny reused; reindex by path; embed alias documented (local hash embedding, no gateway call). `make check` green (98 passed).
+- **M5 — DONE & APPROVED:** knowledge server tools renamed to `index_path`/`search`/`repo_map`/`get_chunk`; file:line citations; PDF rejection; absolute path confinement; secret deny reused; reindex by path; embed alias documented (local hash embedding, no gateway call).
+- **M6 — DONE:** `mcp/browser` server (open/snapshot/click/type/screenshot/close) with Playwright headless Chromium, `aria_snapshot` first, domain allowlist (default localhost/127.0.0.1), throwaway incognito profile, T3 manifest, C4 evidence steps. G4 fixture (`evals/golden/g4/`) with local test site. `make check` green (112 passed), `pytest -m integration` passes incl. real-browser G4 end-to-end with 3 verified screenshots.
   - `mcp/notebook` server with tools: `list_cells`, `read_cell`, `edit_cell`, `run_cell`, `run_all`, `get_outputs`
   - **Kernel persistence fixed**: cells run in single kernel session in sandbox container; `run_cell` executes all previous cells to build state (variables, imports preserved across cells)
   - Kernel runs inside hardened sandbox (same as `mcp/shell`: non-root, read-only rootfs, no caps, no network, resource limits)
@@ -13,8 +14,8 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Updated `sandbox/Dockerfile` with `nbformat`, `jupyter-client`, `ipykernel`, `numpy`, `pandas`, `matplotlib`
   - Updated `docs/clients/kilo.md` with notebook server
   - **G2 golden task fixture fixed**: `evals/golden/g2.ipynb` has real bugs (NaN mean with skipna=False, ZeroDivisionError in scalar loop); `g2_fixed.ipynb` demonstrates fixes
-- **All tests pass**: `make check` green (97 passed), `pytest -m integration` 27 passed.
-- Next: complete M5 acceptance (G3 fixture + tests).
+- **All tests pass**: `make check` green (112 passed), `pytest -m integration` passes.
+- Next: M7 — reports server (`mcp/reports.build`), `uwu report`, `uwu eval run`; acceptance G5.
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
@@ -89,23 +90,19 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - `sandbox/Dockerfile` updated with notebook dependencies (numpy, pandas, matplotlib)
   - `docs/clients/kilo.md` updated with notebook server config
   - `make check` green (97 passed), `pytest -m integration` 27 passed
+- **M5 — DONE & APPROVED:** knowledge server (`mcp/knowledge`) with `index_path`/`search`/`repo_map`/`get_chunk`, file:line citations, PDF rejection, absolute-path confinement, secret deny reused, reindex-by-path replaces docs, local token-hash embeddings. `tests/test_knowledge.py` added; G3 fixture at `evals/golden/g3/`.
+- **M6 — DONE:** `mcp/browser` server + G4 fixture (`evals/golden/g4/` with local test site); `make check` green (112 passed).
 
-## Resume commands (for M4)
+## Resume commands (for M6 / M7)
 ```
 cd /home/daria/Workspace/projects/ai-workstation
 git status
 make sync
 make check
-uv run uwu doctor
-uv run uwu doctor --verify-local
-uv run uwu mode --show
-uv run uwu gateway status
-uv run uwu models list
-uv run python -m tests.validate_schemas
+pytest -m integration
 ```
 
 ## Blockers
-- None. CI green; M4 complete; G2 fixture ready.
-- M5 in progress: knowledge server implemented, acceptance pending.
+- None.
 
 (End of file - total 120 lines)

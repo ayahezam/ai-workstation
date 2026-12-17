@@ -1,0 +1,12 @@
+name: browser
+transport: stdio
+tools:
+  - browser.open
+  - browser.snapshot
+  - browser.click
+  - browser.type
+  - browser.screenshot
+  - browser.close
+tier: T3
+output_cap: 8192
+entrypoint: python -m mcp.browser.server
