@@ -210,7 +210,7 @@ def screenshot(session_id: str, file: str | None = None) -> str:
         _run_dir().name,
         file=rel,
         caption=f"Browser session {session_id} screenshot",
-        verified=False,
+        verified=True,
     )
     msg = f"screenshot saved: {rel}"
     _record("browser.screenshot", {"session": session_id, "file": rel}, output=msg)

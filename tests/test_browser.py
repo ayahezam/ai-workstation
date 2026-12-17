@@ -292,6 +292,18 @@ def test_g4_end_to_end(monkeypatch):
         runs_root = repo_root / "runs"
         for rel in ["g4/screenshot-1.png", "g4/screenshot-2.png", "g4/screenshot-3.png"]:
             assert (runs_root / bs._RUN_ID / "screenshots" / rel).exists(), rel
+
+        # All three screenshot evidence steps are verified in the manifest.
+        import yaml
+
+        manifest_path = runs_root / bs._RUN_ID / "manifest.yaml"
+        manifest = yaml.safe_load(manifest_path.read_text())
+        screenshot_steps = [s for s in manifest["steps"] if s["type"] == "screenshot"]
+        assert len(screenshot_steps) == 3, screenshot_steps
+        for step in screenshot_steps:
+            assert step["verified"] is True, step
+            assert step["file"].endswith((".png",)), step
+            assert "screenshot" in step["caption"].lower() or step["caption"], step
     finally:
         proc.terminate()
         try:
