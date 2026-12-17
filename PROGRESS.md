@@ -3,7 +3,7 @@
 Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 
 - **M5 — DONE & APPROVED:** knowledge server tools renamed to `index_path`/`search`/`repo_map`/`get_chunk`; file:line citations; PDF rejection; absolute path confinement; secret deny reused; reindex by path; embed alias documented (local hash embedding, no gateway call).
-- **M6 — DONE:** `mcp/browser` server (open/snapshot/click/type/screenshot/close) with Playwright headless Chromium, `aria_snapshot` first, domain allowlist (default localhost/127.0.0.1), throwaway incognito profile, T3 manifest, C4 evidence steps. G4 fixture (`evals/golden/g4/`) with local test site. `make check` green (112 passed), `pytest -m integration` passes incl. real-browser G4 end-to-end with 3 verified screenshots.
+- **M6 — DONE & APPROVED:** `mcp/browser` server (open/snapshot/click/type/screenshot/close) with Playwright headless Chromium, `aria_snapshot` first, domain allowlist (default localhost/127.0.0.1), throwaway incognito profile, T3 manifest, C4 evidence steps. G4 fixture (`evals/golden/g4/`) with local test site. Browser unit tests pass (9), real-browser G4 end-to-end passes with the confirmation and 3 verified screenshots. Screenshot evidence is marked verified only after the file exists, and relative output paths are confined to the run screenshot directory.
   - `mcp/notebook` server with tools: `list_cells`, `read_cell`, `edit_cell`, `run_cell`, `run_all`, `get_outputs`
   - **Kernel persistence fixed**: cells run in single kernel session in sandbox container; `run_cell` executes all previous cells to build state (variables, imports preserved across cells)
   - Kernel runs inside hardened sandbox (same as `mcp/shell`: non-root, read-only rootfs, no caps, no network, resource limits)

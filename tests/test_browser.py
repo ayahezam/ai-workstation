@@ -14,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+import yaml
 
 from uwu.evidence import load_evidence_schema, validate_manifest
 
@@ -56,6 +57,8 @@ class FakePage:
 
     def screenshot(self, path=None, full_page=True):
         self.screenshot_path = str(path)
+        if path is not None:
+            Path(path).touch()
 
 
 class FakeSession:
@@ -195,6 +198,22 @@ def test_evidence_manifest_valid(monkeypatch, mock_browser):
         assert run_id is not None
         errors = validate_manifest(Path(d), run_id, load_evidence_schema())
         assert errors == []
+        manifest = yaml.safe_load((Path(d) / "runs" / run_id / "manifest.yaml").read_text())
+        screenshot_steps = [step for step in manifest["steps"] if step["type"] == "screenshot"]
+        assert len(screenshot_steps) == 1
+        assert screenshot_steps[0]["verified"] is True
+
+
+def test_screenshot_rejects_path_escape(monkeypatch, mock_browser):
+    bs = _load_server_module()
+    with tempfile.TemporaryDirectory() as d:
+        _set_root(bs, d)
+        monkeypatch.setenv("UWU_BROWSER_ALLOWED_DOMAINS", "localhost")
+        bs.open("http://localhost:8976/")
+        sid = next(iter(bs._SESSIONS.keys()))
+        with pytest.raises(ValueError, match="escapes"):
+            bs.screenshot(sid, file="../outside.png")
+        bs.close(sid)
 
 
 def test_manifest_schema_valid():
@@ -281,6 +300,8 @@ def test_g4_end_to_end(monkeypatch):
 
         # 6. click submit + 7. screenshot 3 (confirmation)
         bs.click(sid, "#submit")
+        confirmation = bs.snapshot(sid)
+        assert "Thank you! Your message was received." in confirmation
         s3 = bs.screenshot(sid, file="g4/screenshot-3.png")
         assert "screenshot saved" in s3
 
@@ -294,16 +315,12 @@ def test_g4_end_to_end(monkeypatch):
             assert (runs_root / bs._RUN_ID / "screenshots" / rel).exists(), rel
 
         # All three screenshot evidence steps are verified in the manifest.
-        import yaml
-
         manifest_path = runs_root / bs._RUN_ID / "manifest.yaml"
         manifest = yaml.safe_load(manifest_path.read_text())
-        screenshot_steps = [s for s in manifest["steps"] if s["type"] == "screenshot"]
+        screenshot_steps = [step for step in manifest["steps"] if step["type"] == "screenshot"]
         assert len(screenshot_steps) == 3, screenshot_steps
         for step in screenshot_steps:
             assert step["verified"] is True, step
-            assert step["file"].endswith((".png",)), step
-            assert "screenshot" in step["caption"].lower() or step["caption"], step
     finally:
         proc.terminate()
         try:

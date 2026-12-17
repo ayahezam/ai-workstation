@@ -195,15 +195,21 @@ def screenshot(session_id: str, file: str | None = None) -> str:
     """Take a full-page screenshot and store it under ``runs/<id>/screenshots/``.
 
     Returns the screenshot path relative to the project root and records a
-    screenshot evidence step (caption recorded via the manifest separately).
+    verified screenshot evidence step (after the file is successfully saved).
     """
     session = _require_session(session_id)
     root = _root()
     screenshots = _run_dir() / "screenshots"
     screenshots.mkdir(parents=True, exist_ok=True)
     name = file or f"browser-{session_id}-{uuid.uuid4().hex[:8]}.png"
-    path = screenshots / name
+    if Path(name).is_absolute():
+        raise ValueError("screenshot file must be relative to runs/<id>/screenshots/")
+    path = (screenshots / name).resolve()
+    if not path.is_relative_to(screenshots.resolve()):
+        raise ValueError("screenshot file escapes runs/<id>/screenshots/")
     session.screenshot(path)
+    if not path.is_file():
+        raise RuntimeError("browser screenshot was not saved")
     rel = str(path.relative_to(root))
     record_screenshot(
         root,
