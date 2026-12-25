@@ -74,3 +74,26 @@ jobs:
       - uses: gitleaks/gitleaks-action@dcedce43c6f43de0b836d1fe38946645c9c638dc # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081 # v5
+      - name: install
+        run: uv sync --extra dev --extra browser --extra reports
+      - name: install chromium for playwright
+        run: uv run python -m playwright install chromium
+      - name: start mock model server
+        run: |
+          MOCK_SERVER_PORT=4001 MOCK_SERVER_HOST=127.0.0.1 nohup uv run python -m tests.mock_server.server > /tmp/mock_server.log 2>&1 &
+          echo $! > /tmp/mock_server.pid
+          sleep 2
+          curl -sf http://127.0.0.1:4001/v1/models || (cat /tmp/mock_server.log && exit 1)
+      - name: run eval harness against mock model (G4)
+        run: |
+          UWU_WORKSPACE_ROOT=$PWD uv run uwu eval run G4 --mock
+      - name: verify eval results
+        run: |
+          test -f evals/results/*.pdf && echo "PDF report found" || (echo "PDF report missing" && exit 1)
+          test -f evals/results/*.docx && echo "DOCX report found" || (echo "DOCX report missing" && exit 1)
