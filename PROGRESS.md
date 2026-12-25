@@ -92,6 +92,7 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - `make check` green (97 passed), `pytest -m integration` 27 passed
 - **M5 — DONE & APPROVED:** knowledge server (`mcp/knowledge`) with `index_path`/`search`/`repo_map`/`get_chunk`, file:line citations, PDF rejection, absolute-path confinement, secret deny reused, reindex-by-path replaces docs, local token-hash embeddings. `tests/test_knowledge.py` added; G3 fixture at `evals/golden/g3/`.
 - **M6 — DONE:** `mcp/browser` server + G4 fixture (`evals/golden/g4/` with local test site); `make check` green (112 passed).
+- **M7 — DONE:** `mcp/reports.build(run_id, format)` reads only the manifest; rejects claims without evidence and screenshots without caption/verified flag; renders PDF via reportlab + DOCX via python-docx to `evals/results/`. `uwu report build` and `uwu eval run G4` wired in CLI. G5 acceptance verified: `uwu eval run G4` produces PDF + DOCX in `evals/results/`. `tests/test_reports.py` added (unit + integration). `make check` green (123 passed), `pytest -m integration` green (30 passed).
 
 ## Resume commands (for M6 / M7)
 ```

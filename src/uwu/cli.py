@@ -9,26 +9,38 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
-from uwu import __version__
-from uwu.config.profiles import (
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+
+# Ensure both `src/` (for `uwu.*`) and `mcp/` (for `mcp.*`) are importable
+# regardless of how `uwu` is invoked (entry point script vs `python -m`).
+_src = str(_REPO_ROOT / "src")
+_mcp = str(_REPO_ROOT / "mcp")
+if _src not in sys.path:
+    sys.path.insert(0, _src)
+if _mcp not in sys.path:
+    sys.path.insert(0, _mcp)
+
+from uwu import __version__  # noqa: E402
+from uwu.config.profiles import (  # noqa: E402
     get_active_profiles,
     list_available_hardware,
     list_available_modes,
     set_active_profiles,
 )
-from uwu.doctor import collect, recommend, render_json, render_text, verify_local
-from uwu.gateway import (
+from uwu.doctor import collect, recommend, render_json, render_text, verify_local  # noqa: E402
+from uwu.gateway import (  # noqa: E402
     gateway_status,
     generate_gateway_config,
     start_gateway_container,
     stop_gateway_container,
     validate_config,
 )
-from uwu.init import init_project
-from uwu.mcp import (
+from uwu.init import init_project  # noqa: E402
+from uwu.mcp import (  # noqa: E402
     mcp_add,
     mcp_list,
     mcp_logs,
@@ -36,12 +48,7 @@ from uwu.mcp import (
     mcp_start,
     mcp_stop,
 )
-from uwu.sandbox import run_sandbox
-
-_STUBS = {
-    "eval": "M7",
-    "report": "M7",
-}
+from uwu.sandbox import run_sandbox  # noqa: E402
 
 
 def _cmd_doctor(args: argparse.Namespace) -> int:
@@ -410,9 +417,185 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
     return 1
 
 
-def _cmd_stub(name: str, _args: argparse.Namespace) -> int:
-    print(f"uwu {name}: not yet implemented (planned {_STUBS[name]}). See PLAN.md.")
-    return 0
+def _cmd_report(args: argparse.Namespace) -> int:
+    if args.action == "build":
+        if not args.run_id:
+            print("uwu report build: error: specify --run-id", file=sys.stderr)
+            return 1
+        if args.format not in ("pdf", "docx"):
+            print("uwu report build: error: format must be 'pdf' or 'docx'", file=sys.stderr)
+            return 1
+
+        # Import the build function from the reports server
+        build_report = _load_mcp_module("reports/server.py", "build")
+
+        try:
+            output_path = build_report(args.run_id, args.format)
+            print(f"Report generated: {output_path}")
+            return 0
+        except Exception as e:
+            print(f"uwu report build: error: {e}", file=sys.stderr)
+            return 1
+
+    return 1
+
+
+def _cmd_eval(args: argparse.Namespace) -> int:
+    if args.action == "run":
+        if not args.task:
+            print("uwu eval run: error: specify a task (G1..G6)", file=sys.stderr)
+            return 1
+
+        # Import the mock server
+        import socket
+        import subprocess
+        import sys as _sys
+        import time
+        from pathlib import Path
+
+        repo_root = Path(__file__).resolve().parents[2]
+
+        # Start mock server if needed
+        mock_proc = None
+        mock_port = 4001
+        if args.mock:
+
+            def find_free_port():
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                    s.bind(("127.0.0.1", 0))
+                    return s.getsockname()[1]
+
+            mock_port = find_free_port()
+            mock_proc = subprocess.Popen(
+                [_sys.executable, "-m", "tests.mock_server.server"],
+                env={
+                    **os.environ,
+                    "MOCK_SERVER_PORT": str(mock_port),
+                    "MOCK_SERVER_HOST": "127.0.0.1",
+                },
+                cwd=str(repo_root),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            # Wait for mock server to be ready
+            deadline = time.time() + 10
+            connected = False
+            while time.time() < deadline:
+                try:
+                    with socket.create_connection(("127.0.0.1", mock_port), timeout=1):
+                        connected = True
+                        break
+                except OSError:
+                    time.sleep(0.2)
+            if not connected:
+                print("uwu eval run: error: mock server did not start", file=sys.stderr)
+                if mock_proc:
+                    mock_proc.terminate()
+                return 1
+
+        try:
+            # For G4, run the browser task against the test site
+            if args.task.upper() == "G4":
+                # Start G4 test site
+                site_port = 8976
+                site_proc = subprocess.Popen(
+                    [
+                        _sys.executable,
+                        str(repo_root / "evals" / "golden" / "g4" / "site" / "serve.py"),
+                        str(site_port),
+                    ],
+                    cwd=str(repo_root),
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+                time.sleep(1)  # Give site time to start
+
+                # Run the browser task
+                bs = _load_mcp_module("browser/server.py")
+
+                # Set up environment
+                os.environ["UWU_BROWSER_ALLOWED_DOMAINS"] = "localhost,127.0.0.1"
+                os.environ["UWU_WORKSPACE_ROOT"] = str(repo_root)
+
+                # Reset browser server state
+                bs._RUN_ID = None
+                bs._SESSIONS.clear()
+
+                url = f"http://127.0.0.1:{site_port}/"
+                msg = bs.open(url)
+                print(msg)
+                sid = next(iter(bs._SESSIONS.keys()))
+
+                bs.snapshot(sid)
+                print("Snapshot captured")
+
+                # Screenshot 1: empty form
+                s1 = bs.screenshot(sid, file="g4/screenshot-1.png")
+                print(s1)
+
+                # Fill form
+                bs.type(sid, "#name", "Ada Lovelace")
+                bs.type(sid, "#email", "ada@example.com")
+                bs.type(sid, "#message", "Hello from Orion")
+                s2 = bs.screenshot(sid, file="g4/screenshot-2.png")
+                print(s2)
+
+                # Submit and screenshot 3
+                bs.click(sid, "#submit")
+                s3 = bs.screenshot(sid, file="g4/screenshot-3.png")
+                print(s3)
+
+                bs.close(sid)
+                print("Browser session closed")
+
+                run_id = bs._RUN_ID
+                print(f"Run ID: {run_id}")
+
+                # Build report
+                build_report = _load_mcp_module("reports/server.py", "build")
+
+                for fmt in ("pdf", "docx"):
+                    output_path = build_report(run_id, fmt)
+                    print(f"Report generated: {output_path}")
+
+                site_proc.terminate()
+                try:
+                    site_proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    site_proc.kill()
+
+            else:
+                print(f"uwu eval run: unknown task '{args.task}' (supported: G4)", file=sys.stderr)
+                return 1
+
+            return 0
+        finally:
+            if mock_proc:
+                mock_proc.terminate()
+                try:
+                    mock_proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    mock_proc.kill()
+
+    return 1
+
+
+def _load_mcp_module(rel_path: str, attr: str | None = None):
+    """Load an attribute from an MCP server module by file path.
+
+    This avoids sys.path issues when `uwu` is invoked via the entry point
+    script rather than `python -m uwu.cli`.
+    """
+    import importlib.util
+
+    module_path = _REPO_ROOT / "mcp" / rel_path
+    mod_name = f"mcp_{rel_path.replace('/', '_').replace('.', '_')}"
+    spec = importlib.util.spec_from_file_location(mod_name, module_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    if attr is None:
+        return module
+    return getattr(module, attr)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -510,10 +693,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_mcp.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     p_mcp.set_defaults(func=_cmd_mcp)
 
-    # Stubs for future milestones
-    for name, milestone in _STUBS.items():
-        p = sub.add_parser(name, help=f"Placeholder ({milestone})")
-        p.set_defaults(func=lambda a, n=name: _cmd_stub(n, a))
+    # report
+    p_report = sub.add_parser("report", help="Build evidence reports (M7)")
+    p_report.add_argument("action", choices=["build"])
+    p_report.add_argument("--run-id", required=True, help="Run ID (directory under runs/)")
+    p_report.add_argument("--format", choices=["pdf", "docx"], required=True, help="Output format")
+    p_report.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_report.set_defaults(func=_cmd_report)
+
+    # eval
+    p_eval = sub.add_parser("eval", help="Run evaluation tasks against mock/real models (M7)")
+    p_eval.add_argument("action", choices=["run"])
+    p_eval.add_argument("task", help="Golden task to run (G1..G6)")
+    p_eval.add_argument("--mock", action="store_true", help="Use mock model server")
+    p_eval.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    p_eval.set_defaults(func=_cmd_eval)
 
     return parser
 

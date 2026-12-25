@@ -401,3 +401,29 @@ A contract change needs an entry here **and** a major version bump.
     under runs/<id>/screenshots/.
   - Playwright 1.65.3 + Chromium headless shell (~126 MB) pinned via uv.lock;
     recorded in MODULES.md. No contract version bump (additive within C2/C4/C5).
+
+## D24 — Reports server: read-only manifest, rejection rules, reportlab/python-docx (M7)
+- Context: M7 requires `mcp/reports.build(run_id, format)` that reads only the
+  manifest (no re-running tools, no model calls), rejects claims without
+  evidence and screenshots without caption/verified flag, renders PDF via
+  reportlab and DOCX via python-docx to `evals/results/<run_id>.<format>`.
+- Options:
+  1. Re-run the golden task to gather evidence — violates "read only manifest"
+     constraint, needs browser/model access.
+  2. Read manifest only, validate against evidence schema, render report —
+     matches C2/C4 contracts.
+- Choice: **(2)**. `reports.build` loads `runs/<run_id>/manifest.yaml`,
+  validates against `schemas/evidence-1.json`, then applies report-specific
+  rules: every claim needs ≥1 existing evidence path; every screenshot step
+  needs `caption` and `verified: true`. Output rendered to
+  `evals/results/<run_id>.{pdf,docx}`.
+- Consequences:
+  - `mcp/reports/server.py` + `mcp/reports/manifest.yaml` (tier T2, stdio,
+    `reports.build` tool).
+  - `uwu report build --run-id <id> --format {pdf,docx}` CLI subcommand.
+  - `uwu eval run G4` runs the G4 browser task against the local test site,
+    then builds both PDF + DOCX reports (G5 acceptance).
+  - `tests/test_reports.py` covers validation rejections + report building.
+  - `reportlab 5.1.3` + `python-docx 1.2.0` added to `reports` extra in
+    `pyproject.toml`, recorded in `MODULES.md`.
+  - No contract version bump (additive within C2/C4).

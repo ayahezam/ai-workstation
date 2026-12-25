@@ -12,7 +12,7 @@ maintainers, fallback, last verified date, risk.
 | notebook server | nbformat + jupyter_client | C2,C4 | Apache-2.0 | — | Orion | — | — | med |
 | knowledge server | SQLite + embeddings | C2,C4 | Apache-2.0 | — | Orion | — | — | med |
 | browser server | Playwright 1.65.3 + Chromium headless | C2,C4,C5 | Apache-2.0 | 1.65.3 (2026-12-01) | Orion | — | 2026-12-17 | med |
-| reports server | reportlab + python-docx | C2,C4 | Apache-2.0 | — | Orion | — | — | low |
+| reports server | reportlab + python-docx | C2,C4 | Apache-2.0 | reportlab 5.1.3, python-docx 1.2.0 | Orion | — | 2026-12-25 | low |
 | desktop server | stub (M9 design only) | C2 | Apache-2.0 | — | Orion | — | — | low |
 | `uwu_evidence` | Python shared lib | C4 | Apache-2.0 | — | Orion | — | 2026-12-05 | low |
 | gitleaks | secret scan (pre-commit+CI) | — | MIT | v8.30.1 (2026-03-21) | gitleaks org | TruffleHog | 2026-12-02 | **feature-complete, security patches only; review successor (Betterleaks)** |

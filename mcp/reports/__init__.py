@@ -1,0 +1,1 @@
+"""Reports MCP server package."""
