@@ -427,3 +427,8 @@ A contract change needs an entry here **and** a major version bump.
   - `reportlab 5.1.3` + `python-docx 1.2.0` added to `reports` extra in
     `pyproject.toml`, recorded in `MODULES.md`.
   - No contract version bump (additive within C2/C4).
+
+## D25 — M8 documentation and release metadata (M8)
+- Context: M8 acceptance (PLAN §3) requires docs polish, clean-install quickstart, release notes, maintainers guide, desktop-gui stub, updated milestone tracking.
+- Choice: documentation deliverables completed; version bumped to 0.1.0 in pyproject.toml and src/uwu/__init__.py; README status and golden-task range corrected; ARCHITECTURE/CONTRACTS updated to reflect container gateway.
+- Consequences: M8 ready for review; tag v0.1.0 requires explicit human approval (AGENTS.md).

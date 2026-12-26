@@ -1,6 +1,6 @@
 # ARCHITECTURE
 
-> Status: skeleton (M0). Fleshed out at M2/M3.
+> Status: v0.1.0 (M8). Gateway runs in a hardened container (D7).
 
 ## Diagram
 
@@ -9,7 +9,7 @@ flowchart LR
   subgraph Clients
     K[Kilo / Cline / Zoo / Aider / Open WebUI]
   end
-  subgraph Gateway["Model Gateway + mode profile (host process)"]
+  subgraph Gateway["Model Gateway + mode profile (container)"]
     A[aliases: fast coder heavy embed vision smart]
   end
   subgraph Servers["Tool servers (sandboxed, MCP stdio)"]

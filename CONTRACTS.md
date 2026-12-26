@@ -4,7 +4,7 @@ The five contracts are fixed. Within a major version, changes are **additive
 only**. A breaking change means a new major version (`C1/2`, …) **plus** an
 adapter in `adapters/`. Never bend a contract to fit one tool.
 
-Status: **skeleton (M0).** Each section is filled in its milestone:
+Status: **v0.1.0 (M8).** Each contract is implemented (C1 M2, C2 M3, C3 M1, C4 M1/M4, C5 M3).
 C1 at M2, C2 at M3, C3 at M1, C4 at M1/M4, C5 at M3.
 
 ---
@@ -15,7 +15,7 @@ Endpoint `http://127.0.0.1:4000/v1` (port configurable):
 Clients request **aliases only**: `fast`, `coder`, `heavy`, `embed`, `vision`,
 `smart`. Undefined alias → clear error naming the active profile and how to
 enable it. Config generated into `gateway/generated/` (never hand-edited).
-Gateway is a **host process** (`uwu gateway start`). Backends: Ollama (default),
+Gateway runs in a hardened container (`uwu gateway start`). Backends: Ollama (default),
 llama.cpp (optional), cloud (hybrid only). Context length set per alias and
 verified by a test near the limit.
 - Schema: `schemas/profile-1.json` (profile side). Full spec: M2.

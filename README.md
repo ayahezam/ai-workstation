@@ -31,7 +31,7 @@ See `docs/install.md`. Ubuntu 24.04 / Pop!_OS 24.04.
 See `MODULES.md`.
 
 ## Golden tasks
-G1–G6, see `evals/golden/` (defined across M3–M7).
+G1–G5, see `evals/golden/` (M3–M7).
 
 ## Honest limits
 - 6 GB VRAM: one resident chat model, embeddings on CPU, short contexts.

@@ -10,7 +10,9 @@
 ```bash
 git clone git@github.com:ayahezam/ai-workstation.git
 cd ai-workstation
-uv sync --extra dev
+uv sync --extra dev --extra notebook --extra knowledge --extra browser --extra reports --extra mcp
+# Playwright browser binaries (once): uv run playwright install chromium
+# Docker sandbox image: docker build -t uwu-sandbox:latest sandbox/
 cp .env.example .env   # fill keys for hybrid mode only
 uwu doctor
 uwu init /path/to/your/project
@@ -21,5 +23,5 @@ uwu doctor --verify-local
 ## Verify
 ```bash
 make check
-pytest -m integration
+PYTHONPATH=src pytest -m integration
 ```

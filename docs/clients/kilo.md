@@ -7,7 +7,9 @@ Configure Kilo to use Orion MCP servers over stdio. Each server's `manifest.yaml
 - `mcp/workspace` — workspace.read|write|list|search|git_status|git_diff
 - `mcp/shell` — shell.run (runs in sandbox container)
 - `mcp/notebook` — notebook.list_cells|read_cell|edit_cell|run_cell|run_all|get_outputs (kernel in sandbox)
-- `mcp/knowledge` — knowledge.ingest|search|get|delete (local embeddings, SQLite)
+- `mcp/knowledge` — knowledge.index_path|search|repo_map|get_chunk (local embeddings, SQLite)
+- `mcp/browser` — browser.open|snapshot|click|type|screenshot|close (headless Playwright, domain allowlist)
+- `mcp/reports` — reports.build (PDF/DOCX from manifest)
 
 ## Example (kilo.json)
 

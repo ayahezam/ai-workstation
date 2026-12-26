@@ -15,7 +15,7 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Updated `docs/clients/kilo.md` with notebook server
   - **G2 golden task fixture fixed**: `evals/golden/g2.ipynb` has real bugs (NaN mean with skipna=False, ZeroDivisionError in scalar loop); `g2_fixed.ipynb` demonstrates fixes
 - **All tests pass**: `make check` green (130 passed), `pytest -m integration` passes (30).
-- Next: M8 — docs polish, clean-install quickstart, release `v0.1.0`.
+- **M8 — DONE:** docs polish, clean-install quickstart, release notes, maintainers guide, desktop-gui stub. `make check` 130 passed, integration 30 passed. No v0.1.0 tag yet (awaiting approval).
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
