@@ -444,7 +444,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
 def _cmd_eval(args: argparse.Namespace) -> int:
     if args.action == "run":
         if not args.task:
-            print("uwu eval run: error: specify a task (G1-G6)", file=sys.stderr)
+            print("uwu eval run: error: specify a task (G4 or G5)", file=sys.stderr)
             return 1
 
         # Import the mock server
@@ -501,10 +501,10 @@ def _cmd_eval(args: argparse.Namespace) -> int:
 
         try:
             task = args.task.upper()
-            valid_tasks = {"G1", "G2", "G3", "G4", "G5", "G6"}
+            valid_tasks = {"G4", "G5"}
             if task not in valid_tasks:
                 print(
-                    f"uwu eval run: unknown task '{args.task}' (supported: G1, G2, G3, G4, G5, G6)",
+                    f"uwu eval run: unknown task '{args.task}' (supported: G4, G5)",
                     file=sys.stderr,
                 )
                 return 1
@@ -512,22 +512,6 @@ def _cmd_eval(args: argparse.Namespace) -> int:
             # G5 acceptance (M7): PDF + DOCX from the G4 manifest.
             if task == "G5":
                 task = "G4"
-
-            # G1, G2, G3, G6 are executed via their MCP servers, not via
-            # `uwu eval run`. Only G4/G5 have a CLI eval flow.
-            if task not in ("G4",):
-                print(
-                    f"uwu eval run: task '{args.task}' is run through its MCP server, "
-                    f"not via 'uwu eval run'",
-                    file=sys.stderr,
-                )
-            if task not in ("G4",):
-                print(
-                    f"uwu eval run: task '{args.task}' is run through its MCP server, "
-                    f"not via 'uwu eval run'",
-                    file=sys.stderr,
-                )
-                return 1
 
             # For G4, run the browser task against the test site
             # Start G4 test site
@@ -586,7 +570,7 @@ def _cmd_eval(args: argparse.Namespace) -> int:
             print(f"Run ID: {run_id}")
 
             # Wire the mock model: query it and record the response as evidence
-            if mock_port:
+            if args.mock and mock_port:
                 import json as _json
                 import urllib.request
 
@@ -801,7 +785,7 @@ def build_parser() -> argparse.ArgumentParser:
     # eval
     p_eval = sub.add_parser("eval", help="Run evaluation tasks against mock/real models (M7)")
     p_eval.add_argument("action", choices=["run"])
-    p_eval.add_argument("task", help="Golden task to run (G1, G2, G3, G4, G5, G6)")
+    p_eval.add_argument("task", help="Golden task to run (G4 or G5)")
     p_eval.add_argument("--mock", action="store_true", help="Use mock model server")
     p_eval.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     p_eval.set_defaults(func=_cmd_eval)
