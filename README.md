@@ -9,7 +9,7 @@ that lets one person run, on consumer hardware and with free tools only:
 - browser and GUI automation that records evidence,
 - and technical reports built from that evidence.
 
-> Status: **v0.1.0-dev (M1).** Not yet usable. See `PLAN.md` and `PROGRESS.md`.
+> Status: **v0.1.0 (M8).** See `PLAN.md` and `PROGRESS.md`.
 
 ## Why
 Agent projects die (Roo Code was archived 15 May 2026). Orion keeps five
@@ -25,7 +25,7 @@ don't trust, safe by default, no telemetry, no secrets in the repo.
 `vram-6`, `vram-12`, `vram-24`, `cpu-only` (`profiles/hardware/`).
 
 ## Quickstart (10 min)
-_Coming at M8._ Install from README on Ubuntu 24.04 / Pop!_OS 24.04.
+See `docs/install.md`. Ubuntu 24.04 / Pop!_OS 24.04.
 
 ## Module table
 See `MODULES.md`.
