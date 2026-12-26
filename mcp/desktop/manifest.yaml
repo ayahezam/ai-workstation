@@ -1,0 +1,6 @@
+name: desktop
+transport: stdio
+tools: []
+tier: T0
+output_cap: 8192
+entrypoint: python -m mcp.desktop.server

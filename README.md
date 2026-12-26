@@ -25,7 +25,31 @@ don't trust, safe by default, no telemetry, no secrets in the repo.
 `vram-6`, `vram-12`, `vram-24`, `cpu-only` (`profiles/hardware/`).
 
 ## Quickstart (10 min)
-See `docs/install.md`. Ubuntu 24.04 / Pop!_OS 24.04.
+1. Install: see `docs/install.md` (Ubuntu 24.04 / Pop!_OS 24.04).
+   ```bash
+   git clone git@github.com:ayahezam/ai-workstation.git
+   cd ai-workstation
+   uv sync --extra dev --extra notebook --extra knowledge --extra browser --extra reports --extra mcp
+   uv run playwright install chromium
+   docker build -t uwu-sandbox:latest sandbox/
+   cp .env.example .env   # fill keys for hybrid mode only
+   uwu doctor
+   uwu init /path/to/your/project
+   uwu gateway start
+   uwu doctor --verify-local
+   ```
+2. Verify the install: `make check` (lint + format + unit tests) and
+   `env -u PYTHONPATH uv run pytest -m integration`.
+
+## Golden-task demo (G4 — browser)
+Run the M6 golden task against the mock model (no GPU needed):
+```bash
+UWU_WORKSPACE_ROOT=$PWD uv run uwu eval run G4 --mock
+```
+Acceptance: `evals/results/` contains a `G4-*.pdf` and `G4-*.docx` built from
+the run manifest, and the manifest's three screenshot steps are captioned and
+`verified: true`. See `evals/golden/g4/README.md` for the task and
+`docs/clients/kilo.md` for wiring MCP servers to an agent client.
 
 ## Module table
 See `MODULES.md`.
