@@ -5,9 +5,9 @@ aliases only via the gateway at http://127.0.0.1:4000/v1.
 
 ## Prerequisites
 - Orion installed and running: `uv sync --extra dev --extra mcp` and
-  `uwu gateway start` (see `docs/install.md`).
+  `uv run uwu gateway start` (see `docs/install.md`).
 - Cline installed in VS Code / your editor.
-- `uwu doctor --verify-local` passes (local mode verified).
+- `uv run uwu doctor --verify-local` passes (local mode verified).
 
 ## Servers
 Add Orion's MCP servers to Cline's MCP settings (stdio). Each server's
@@ -45,7 +45,7 @@ directly at Ollama; route through the gateway so mode (local/hybrid) and C1
 alias mapping are enforced.
 
 ## Verify
-1. `uwu gateway status` shows the gateway listening on `127.0.0.1:4000`.
+1. `uv run uwu gateway status` shows the gateway listening on `127.0.0.1:4000`.
 2. Cline connects to each stdio server without "failed to start" errors.
 3. A Cline chat using alias `fast` can run `workspace.list` and `shell.run`
    and returns results.

@@ -18,38 +18,36 @@ are enforced:
 ```bash
 aider --openai-api-base http://127.0.0.1:4000/v1 \
       --openai-api-key "local" \
-      --model fast
+      --model openai/fast
 ```
 
-Replace `fast` with `coder` or `heavy` depending on the hardware tier
-(`profiles/hardware/`). On `cpu-only`, aliases run on CPU (`num_gpu: 0`).
+Replace `openai/fast` with `openai/coder` or `openai/heavy` depending on the
+hardware tier (`profiles/hardware/`). On `cpu-only`, aliases run on CPU
+(`num_gpu: 0`).
 
 ## MCP tools
-Expose Orion MCP servers to Aider through its MCP tool support so Aider can
-call `workspace.read|write|search`, `shell.run`, `notebook.*`, `knowledge.*`,
-`browser.*`, and `reports.build`. Add each server as a stdio MCP server
-matching its `manifest.yaml` entrypoint:
+Expose Orion MCP servers to Aider via Aider's `--mcp` flag (one per server)
+so Aider can call `workspace.read|write|search`, `shell.run`, `notebook.*`,
+`knowledge.*`, `browser.*`, and `reports.build`. Each server is a stdio MCP
+server matching its `manifest.yaml` entrypoint:
 
-```json
-{
-  "mcpServers": {
-    "workspace": { "command": "python", "args": ["-m", "mcp.workspace.server"] },
-    "shell": { "command": "python", "args": ["-m", "mcp.shell.server"] },
-    "notebook": { "command": "python", "args": ["-m", "mcp.notebook.server"] },
-    "knowledge": { "command": "python", "args": ["-m", "mcp.knowledge.server"] },
-    "browser": { "command": "python", "args": ["-m", "mcp.browser.server"] },
-    "reports": { "command": "python", "args": ["-m", "mcp.reports.server"] }
-  }
-}
+```bash
+aider --model openai/fast \
+  --mcp "python -m mcp.workspace.server" \
+  --mcp "python -m mcp.shell.server" \
+  --mcp "python -m mcp.notebook.server" \
+  --mcp "python -m mcp.knowledge.server" \
+  --mcp "python -m mcp.browser.server" \
+  --mcp "python -m mcp.reports.server"
 ```
 
 Keep each agent's tool list short (~8–10 tools); small local models emit
-malformed tool calls when overloaded (`uwu models bench` includes a tool-call
-test).
+malformed tool calls when overloaded (`uv run uwu models bench` includes a
+tool-call test).
 
 ## Verify
-1. `uwu gateway status` shows the gateway listening on `127.0.0.1:4000`.
-2. `aider --model fast` sends a chat and receives a reply (no gateway errors).
+1. `uv run uwu gateway status` shows the gateway listening on `127.0.0.1:4000`.
+2. `aider --model openai/fast` sends a chat and receives a reply (no gateway errors).
 3. Aider can call an MCP tool (e.g. `workspace.list`) and return results.
 4. `make check` and `env -u PYTHONPATH uv run pytest -m integration` pass.
 

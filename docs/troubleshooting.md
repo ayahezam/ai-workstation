@@ -44,13 +44,14 @@ Fixes, in order:
 1. Lower the alias `context` in `profiles/hardware/<tier>.yaml` (e.g. 8192 →
    4096 on vram-6/vram-12).
 2. Switch to a smaller alias/model (e.g. `coder` 14B → `fast` 8B/4B) and
-   reload the gateway (`uwu gateway restart`).
+   reload the gateway (`uv run uwu gateway stop`, then `uv run uwu gateway start`).
 3. Confirm `embed` alias uses `num_gpu: 0`.
 4. Move to a larger tier (`vram-12`/`vram-24`) or `cpu-only` if no GPU headroom
-   remains; select the tier with `uwu mode local` and restart the gateway.
+   remains; select the tier with `uv run uwu mode --mode local`, then stop and
+   start the gateway.
 5. Close other GPU consumers, then retry.
 
-Verify after a fix: `uwu doctor` reports the tier and `nvidia-smi` shows free
+Verify after a fix: `uv run uwu doctor` reports the tier and `nvidia-smi` shows free
 VRAM above the model's working set before starting an agent.
 
 ## Wayland and GUI automation

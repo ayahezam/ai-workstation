@@ -14,14 +14,14 @@ uv sync --extra dev --extra notebook --extra knowledge --extra browser --extra r
 # Playwright browser binaries (once): uv run playwright install chromium
 # Docker sandbox image: docker build -t uwu-sandbox:latest sandbox/
 cp .env.example .env   # fill keys for hybrid mode only
-uwu doctor
-uwu init /path/to/your/project
-uwu gateway start
-uwu doctor --verify-local
+uv run uwu doctor
+uv run uwu init /path/to/your/project
+uv run uwu gateway start
+uv run uwu doctor --verify-local
 ```
 
 ## Verify
 ```bash
 make check
-PYTHONPATH=src pytest -m integration
+env -u PYTHONPATH uv run pytest -m integration
 ```

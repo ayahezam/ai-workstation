@@ -16,7 +16,7 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - **G2 golden task fixture fixed**: `evals/golden/g2.ipynb` has real bugs (NaN mean with skipna=False, ZeroDivisionError in scalar loop); `g2_fixed.ipynb` demonstrates fixes
 - **All tests pass**: `make check` green (130 passed), `pytest -m integration` passes (30).
 - **M8 — DONE:** docs polish, clean-install quickstart, release notes, maintainers guide, desktop-gui stub. `make check` 130 passed, integration 30 passed. No v0.1.0 tag yet (awaiting approval).
-- **M8 §12 docs gaps closed:** README.md quickstart + G4 golden-task demo; docs/hardware.md VRAM trade-offs per tier; docs/troubleshooting.md VRAM exhaustion section; docs/clients/cline.md and docs/clients/aider.md usable verified setup guides; mcp/desktop stub (M9 design only). `make check` 130 passed, `pytest -m integration` 30 passed.
+- **M8 §12 docs gaps closed:** README.md quickstart + G4 golden-task demo; docs/hardware.md VRAM trade-offs per tier; docs/troubleshooting.md VRAM exhaustion section; docs/clients/cline.md and docs/clients/aider.md usable verified setup guides; mcp/desktop stub (M9 design only). Fixed doc PATH/command issues (`uv run` prefix, `uwu mode --mode`, `uwu gateway start|stop`, `<run_id>.{pdf,docx}`, Aider `openai/fast` + `--mcp`). `make check` 130 passed, `pytest -m integration` 30 passed.
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,

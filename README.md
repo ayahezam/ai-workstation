@@ -33,10 +33,10 @@ don't trust, safe by default, no telemetry, no secrets in the repo.
    uv run playwright install chromium
    docker build -t uwu-sandbox:latest sandbox/
    cp .env.example .env   # fill keys for hybrid mode only
-   uwu doctor
-   uwu init /path/to/your/project
-   uwu gateway start
-   uwu doctor --verify-local
+   uv run uwu doctor
+   uv run uwu init /path/to/your/project
+   uv run uwu gateway start
+   uv run uwu doctor --verify-local
    ```
 2. Verify the install: `make check` (lint + format + unit tests) and
    `env -u PYTHONPATH uv run pytest -m integration`.
@@ -46,8 +46,9 @@ Run the M6 golden task against the mock model (no GPU needed):
 ```bash
 UWU_WORKSPACE_ROOT=$PWD uv run uwu eval run G4 --mock
 ```
-Acceptance: `evals/results/` contains a `G4-*.pdf` and `G4-*.docx` built from
-the run manifest, and the manifest's three screenshot steps are captioned and
+Acceptance: `evals/results/` contains `<run_id>.pdf` and `<run_id>.docx`
+built from the run manifest, where `<run_id>` is the run directory under
+`runs/`, and the manifest's three screenshot steps are captioned and
 `verified: true`. See `evals/golden/g4/README.md` for the task and
 `docs/clients/kilo.md` for wiring MCP servers to an agent client.
 
@@ -60,7 +61,7 @@ G1–G5, see `evals/golden/` (M3–M7).
 ## Honest limits
 - 6 GB VRAM: one resident chat model, embeddings on CPU, short contexts.
 - Linux only in v0.1.
-- Local models can emit malformed tool calls; `uwu models bench` tests this.
+- Local models can emit malformed tool calls; `uv run uwu models bench` tests this.
 
 ## License
 Apache-2.0 — see `LICENSE`.
