@@ -14,8 +14,8 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - Updated `sandbox/Dockerfile` with `nbformat`, `jupyter-client`, `ipykernel`, `numpy`, `pandas`, `matplotlib`
   - Updated `docs/clients/kilo.md` with notebook server
   - **G2 golden task fixture fixed**: `evals/golden/g2.ipynb` has real bugs (NaN mean with skipna=False, ZeroDivisionError in scalar loop); `g2_fixed.ipynb` demonstrates fixes
-- **All tests pass**: `make check` green (112 passed), `pytest -m integration` passes.
-- Next: M7 — reports server (`mcp/reports.build`), `uwu report`, `uwu eval run`; acceptance G5.
+- **All tests pass**: `make check` green (130 passed), `pytest -m integration` passes (30).
+- Next: M8 — docs polish, clean-install quickstart, release `v0.1.0`.
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
@@ -91,8 +91,8 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
   - `docs/clients/kilo.md` updated with notebook server config
   - `make check` green (97 passed), `pytest -m integration` 27 passed
 - **M5 — DONE & APPROVED:** knowledge server (`mcp/knowledge`) with `index_path`/`search`/`repo_map`/`get_chunk`, file:line citations, PDF rejection, absolute-path confinement, secret deny reused, reindex-by-path replaces docs, local token-hash embeddings. `tests/test_knowledge.py` added; G3 fixture at `evals/golden/g3/`.
-- **M6 — DONE:** `mcp/browser` server + G4 fixture (`evals/golden/g4/` with local test site); `make check` green (112 passed).
-- **M7 — DONE:** `mcp/reports.build(run_id, format)` reads only the manifest; rejects claims without evidence and screenshots without caption/verified flag; renders PDF via reportlab + DOCX via python-docx to `evals/results/`. `uwu report build` and `uwu eval run G4` wired in CLI. G5 acceptance verified: `uwu eval run G4` produces PDF + DOCX in `evals/results/`. `tests/test_reports.py` added (unit + integration). `make check` green (123 passed), `pytest -m integration` green (30 passed).
+- **M6 — DONE & APPROVED:** `mcp/browser` server + G4 fixture (`evals/golden/g4/` with local test site); `make check` green.
+- **M7 — DONE:** `mcp/reports.build(run_id, format)` reads only the manifest; rejects claims without evidence and screenshots without caption/verified flag; path-confined to runs/<run_id>/ and evals/results/; renders PDF via reportlab + DOCX via python-docx. `uwu report build` and `uwu eval run G4 --mock` wired in CLI; mock model is queried and its response recorded as evidence. G5 acceptance verified: `uwu eval run G4` produces PDF + DOCX in `evals/results/`. `uwu eval run` accepts G1-G6 as valid task names (G5 routed to G4 flow per M7 acceptance; G1/G2/G3/G6 run via their MCP servers). `tests/test_reports.py` added (unit + integration incl. traversal/symlink escape). `make check` green (130 passed), `pytest -m integration` green (30 passed). CI eval job runs harness against mock model.
 
 ## Resume commands (for M6 / M7)
 ```

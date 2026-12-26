@@ -92,7 +92,7 @@ jobs:
           curl -sf http://127.0.0.1:4001/v1/models || (cat /tmp/mock_server.log && exit 1)
       - name: run eval harness against mock model (G4)
         run: |
-          UWU_WORKSPACE_ROOT=$PWD uv run uwu eval run G4 --mock
+          MOCK_SERVER_PORT=4001 UWU_WORKSPACE_ROOT=$PWD uv run uwu eval run G4 --mock
       - name: verify eval results
         run: |
           test -f evals/results/*.pdf && echo "PDF report found" || (echo "PDF report missing" && exit 1)

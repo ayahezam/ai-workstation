@@ -3,6 +3,8 @@
 Tool: reports.build(run_id, format) — reads the run manifest (only) and renders
 a PDF or DOCX report. Rejects claims without evidence and screenshots without
 caption/verified flag. Output written to evals/results/<run_id>.<format>.
+All paths are confined to runs/<run_id>/ and evals/results/ to prevent
+traversal and symlink escape.
 """
 
 from __future__ import annotations
@@ -60,25 +62,59 @@ def _root() -> Path:
     return Path(os.environ.get("UWU_WORKSPACE_ROOT", os.getcwd())).resolve()
 
 
+def _validate_run_id(run_id: str) -> None:
+    """Reject run_id values that could escape the runs/ directory."""
+    if not run_id or not isinstance(run_id, str):
+        raise ValueError("run_id must be a non-empty string")
+    if "/" in run_id or "\\" in run_id or run_id in (".", ".."):
+        raise ValueError(f"run_id must not contain path separators: {run_id!r}")
+    if run_id.startswith(".") or run_id.startswith("-"):
+        raise ValueError(f"run_id must not start with '.' or '-': {run_id!r}")
+
+
+def _confined_path(base: Path, *parts: str) -> Path:
+    """Join *base* with *parts* and return a path confined under *base*.
+
+    Raises ValueError if the resolved path escapes *base*.
+    """
+    resolved = (base / Path(*parts)).resolve()
+    base_resolved = base.resolve()
+    try:
+        resolved.relative_to(base_resolved)
+    except ValueError as exc:
+        raise ValueError(f"path escapes {base}: {resolved}") from exc
+    return resolved
+
+
 def _run_dir(run_id: str) -> Path:
-    return _root() / "runs" / run_id
+    _validate_run_id(run_id)
+    return _confined_path(_root(), "runs", run_id)
 
 
 def _results_dir() -> Path:
     d = _root() / "evals" / "results"
     d.mkdir(parents=True, exist_ok=True)
-    return d
+    return d.resolve()
+
+
+def _manifest_path(run_id: str) -> Path:
+    return _confined_path(_run_dir(run_id), "manifest.yaml")
 
 
 def _load_manifest(run_id: str) -> dict[str, Any]:
     """Load and validate the manifest for a run."""
-    run_path = _run_dir(run_id)
-    manifest_path = run_path / "manifest.yaml"
+    manifest_path = _manifest_path(run_id)
     if not manifest_path.exists():
         raise ValueError(f"manifest not found: {manifest_path}")
     import yaml
 
     manifest = yaml.safe_load(manifest_path.read_text())
+    # Confirm the manifest's own run_id matches the requested one
+    manifest_run_id = manifest.get("run_id", "") if isinstance(manifest, dict) else ""
+    if manifest_run_id != run_id:
+        raise ValueError(
+            f"manifest run_id mismatch: requested {run_id!r}, manifest declares {manifest_run_id!r}"
+        )
     return manifest
 
 
@@ -94,24 +130,63 @@ def _validate_run(manifest: dict[str, Any]) -> list[str]:
     for e in validate_manifest(_root(), manifest["run_id"], schema):
         errors.append(f"schema: {e}")
 
-    # Report-specific: every claim must have at least one evidence path that exists
+    run_dir = _run_dir(manifest["run_id"])
+
+    # Report-specific: every claim must have at least one evidence path that
+    # exists and is confined under runs/<run_id>/.
     for claim in manifest.get("claims", []):
         evidence = claim.get("evidence", [])
         if not evidence:
             errors.append(f"claim '{claim.get('text', '')[:60]}...' has no evidence")
             continue
         for ev in evidence:
-            ev_path = _root() / ev
+            try:
+                ev_path = _confined_path(_root(), ev)
+            except ValueError as exc:
+                errors.append(f"claim evidence escapes runs dir: {ev} ({exc})")
+                continue
             if not ev_path.exists():
                 errors.append(f"claim evidence not found: {ev}")
+                continue
+            # Evidence must be under the run's directory
+            if not ev_path.is_relative_to(run_dir):
+                errors.append(f"claim evidence not under runs/<run_id>/: {ev}")
 
-    # Report-specific: screenshot steps must have caption and verified=true
+    # Report-specific: screenshot steps must have caption and verified=true,
+    # and their file paths must be confined under runs/<run_id>/screenshots/.
+    screenshots_dir = _confined_path(_root(), "runs", manifest["run_id"], "screenshots")
+    runs_dir = _confined_path(_root(), "runs")
     for step in manifest.get("steps", []):
         if step.get("type") == "screenshot":
             if not step.get("caption"):
                 errors.append(f"screenshot step {step.get('n')} missing caption")
             if step.get("verified") is not True:
                 errors.append(f"screenshot step {step.get('n')} not verified")
+            file_rel = step.get("file", "")
+            if file_rel:
+                try:
+                    img_path = _confined_path(_root(), file_rel)
+                except ValueError as exc:
+                    errors.append(
+                        f"screenshot step {step.get('n')} file escapes runs dir: {file_rel} ({exc})"
+                    )
+                    continue
+                # Symlink target may escape the runs dir even though the path
+                # string is under root; reject anything outside runs/.
+                if not img_path.is_relative_to(runs_dir):
+                    errors.append(
+                        f"screenshot step {step.get('n')} file escapes runs dir: {file_rel}"
+                    )
+                    continue
+                # Screenshot must be under the run's screenshots directory
+                if not img_path.is_relative_to(screenshots_dir):
+                    errors.append(
+                        f"screenshot step {step.get('n')} file not under "
+                        f"runs/<run_id>/screenshots/: {file_rel}"
+                    )
+                    continue
+                if not img_path.exists():
+                    errors.append(f"screenshot image not found: {file_rel}")
 
     return errors
 
@@ -221,7 +296,11 @@ def _build_pdf(manifest: dict[str, Any], output_path: Path) -> None:
             file_rel = step.get("file", "")
             caption = step.get("caption", "")
             verified = step.get("verified", False)
-            img_path = _root() / file_rel
+            try:
+                img_path = _confined_path(_root(), file_rel)
+            except ValueError:
+                story.append(Paragraph(f"[Invalid image path: {file_rel}]", styles["CodeCustom"]))
+                continue
             if img_path.exists():
                 try:
                     rl_img = RLImage(str(img_path), width=6 * inch, height=4 * inch)
@@ -346,7 +425,11 @@ def _build_docx(manifest: dict[str, Any], output_path: Path) -> None:
             file_rel = step.get("file", "")
             caption = step.get("caption", "")
             verified = step.get("verified", False)
-            img_path = _root() / file_rel
+            try:
+                img_path = _confined_path(_root(), file_rel)
+            except ValueError:
+                doc.add_paragraph(f"[Invalid image path: {file_rel}]")
+                continue
             if img_path.exists():
                 try:
                     doc.add_picture(str(img_path), width=Inches(6))
@@ -400,7 +483,7 @@ def build(run_id: str, format: str) -> str:
         raise ValueError("Validation failed:\n" + "\n".join(f"  - {e}" for e in errors))
 
     output_dir = _results_dir()
-    output_path = output_dir / f"{run_id}.{format}"
+    output_path = _confined_path(output_dir, f"{run_id}.{format}")
 
     if format == "pdf":
         _build_pdf(manifest, output_path)

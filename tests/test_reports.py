@@ -184,6 +184,134 @@ class TestManifestValidation:
             assert any("not verified" in e for e in errors), errors
 
 
+class TestPathConfinement:
+    """Test path confinement: traversal and symlink escape are rejected."""
+
+    def test_run_id_with_traversal_rejected(self):
+        """run_id containing '..' is rejected."""
+        rs = _load_server_module()
+        with tempfile.TemporaryDirectory() as d:
+            _set_root(rs, d)
+
+            with pytest.raises(ValueError, match="path separators"):
+                rs.build("../etc/passwd", "pdf")
+
+    def test_run_id_with_slash_rejected(self):
+        """run_id containing '/' is rejected."""
+        rs = _load_server_module()
+        with tempfile.TemporaryDirectory() as d:
+            _set_root(rs, d)
+
+            with pytest.raises(ValueError, match="path separators"):
+                rs.build("subdir/run", "pdf")
+
+    def test_claim_evidence_traversal_rejected(self):
+        """Claim evidence with '..' traversal is rejected."""
+        rs = _load_server_module()
+        with tempfile.TemporaryDirectory() as d:
+            _set_root(rs, d)
+            root = Path(d)
+
+            run_id = start_run(root, task="test task")
+            manifest_path = root / "runs" / run_id / "manifest.yaml"
+            manifest = yaml.safe_load(manifest_path.read_text())
+            manifest["claims"] = [{"text": "Escape attempt", "evidence": ["../../../etc/passwd"]}]
+            manifest_path.write_text(yaml.safe_dump(manifest))
+
+            manifest = rs._load_manifest(run_id)
+            errors = rs._validate_run(manifest)
+            assert any("escapes runs dir" in e for e in errors), errors
+
+    def test_screenshot_file_traversal_rejected(self):
+        """Screenshot file with '..' traversal is rejected."""
+        rs = _load_server_module()
+        with tempfile.TemporaryDirectory() as d:
+            _set_root(rs, d)
+            root = Path(d)
+
+            run_id = start_run(root, task="test task")
+            manifest_path = root / "runs" / run_id / "manifest.yaml"
+            manifest = yaml.safe_load(manifest_path.read_text())
+            manifest["steps"] = [
+                {
+                    "n": 1,
+                    "type": "screenshot",
+                    "file": "../../etc/passwd",
+                    "caption": "Escape",
+                    "verified": True,
+                }
+            ]
+            manifest_path.write_text(yaml.safe_dump(manifest))
+
+            manifest = rs._load_manifest(run_id)
+            errors = rs._validate_run(manifest)
+            assert any("escapes runs dir" in e for e in errors), errors
+
+    def test_screenshot_not_under_screenshots_rejected(self):
+        """Screenshot file outside screenshots/ dir is rejected."""
+        rs = _load_server_module()
+        with tempfile.TemporaryDirectory() as d:
+            _set_root(rs, d)
+            root = Path(d)
+
+            run_id = start_run(root, task="test task")
+            manifest_path = root / "runs" / run_id / "manifest.yaml"
+            manifest = yaml.safe_load(manifest_path.read_text())
+            # Put screenshot under logs/ instead of screenshots/
+            manifest["steps"] = [
+                {
+                    "n": 1,
+                    "type": "screenshot",
+                    "file": f"runs/{run_id}/logs/shot.png",
+                    "caption": "Wrong dir",
+                    "verified": True,
+                }
+            ]
+            manifest_path.write_text(yaml.safe_dump(manifest))
+
+            manifest = rs._load_manifest(run_id)
+            errors = rs._validate_run(manifest)
+            assert any("not under runs/<run_id>/screenshots" in e for e in errors), errors
+
+    def test_symlink_escape_rejected(self):
+        """Symlink pointing outside runs dir is rejected."""
+        rs = _load_server_module()
+        with tempfile.TemporaryDirectory() as d:
+            _set_root(rs, d)
+            root = Path(d)
+
+            run_id = start_run(root, task="test task")
+            run_dir = root / "runs" / run_id
+            screenshots_dir = run_dir / "screenshots"
+            screenshots_dir.mkdir(exist_ok=True)
+
+            # Create a file outside the run dir
+            outside = root / "secret.txt"
+            outside.write_text("secret data")
+
+            # Create a symlink inside screenshots/ pointing outside
+            symlink = screenshots_dir / "escape.png"
+            symlink.symlink_to(outside)
+
+            manifest_path = root / "runs" / run_id / "manifest.yaml"
+            manifest = yaml.safe_load(manifest_path.read_text())
+            manifest["steps"] = [
+                {
+                    "n": 1,
+                    "type": "screenshot",
+                    "file": f"runs/{run_id}/screenshots/escape.png",
+                    "caption": "Symlink escape",
+                    "verified": True,
+                }
+            ]
+            manifest_path.write_text(yaml.safe_dump(manifest))
+
+            manifest = rs._load_manifest(run_id)
+            errors = rs._validate_run(manifest)
+            # The symlink target is outside runs dir, so _confined_path should reject it
+            assert any("escapes runs dir" in e for e in errors), errors
+
+
 class TestReportBuilding:
     """Test PDF and DOCX report generation."""
 
