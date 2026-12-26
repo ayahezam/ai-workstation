@@ -84,15 +84,9 @@ jobs:
         run: uv sync --extra dev --extra browser --extra reports
       - name: install chromium for playwright
         run: uv run python -m playwright install chromium
-      - name: start mock model server
-        run: |
-          MOCK_SERVER_PORT=4001 MOCK_SERVER_HOST=127.0.0.1 nohup uv run python -m tests.mock_server.server > /tmp/mock_server.log 2>&1 &
-          echo $! > /tmp/mock_server.pid
-          sleep 2
-          curl -sf http://127.0.0.1:4001/v1/models || (cat /tmp/mock_server.log && exit 1)
       - name: run eval harness against mock model (G4)
         run: |
-          MOCK_SERVER_PORT=4001 UWU_WORKSPACE_ROOT=$PWD uv run uwu eval run G4 --mock
+          UWU_WORKSPACE_ROOT=$PWD uv run uwu eval run G4 --mock
       - name: verify eval results
         run: |
           test -f evals/results/*.pdf && echo "PDF report found" || (echo "PDF report missing" && exit 1)
