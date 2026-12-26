@@ -118,7 +118,7 @@ Each milestone: implement → run its acceptance tests → update `PROGRESS.md` 
 ### M7 — `reports` server, `uwu report`, `uwu eval run`
 - `mcp/reports.build(run_id, format)` reads only the manifest; rejects claims
   without evidence and screenshots without caption.
-- `uwu report build`, `uwu eval run [G1..G6]` → `evals/results/`.
+- `uwu report build`, `uwu eval run {G4, G5}` → `evals/results/`.
 - Acceptance: **G5 passes** (PDF + DOCX from G4 manifest); eval harness runs in
   CI against mock model.
 
