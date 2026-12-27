@@ -17,6 +17,7 @@ Current state of the build. Read with `DECISIONS.md` and `PLAN.md`.
 - **All tests pass**: `make check` green (130 passed), `pytest -m integration` passes (30).
 - **M8 — DONE:** docs polish, clean-install quickstart, release notes, maintainers guide, desktop-gui stub. `make check` 130 passed, integration 30 passed. No v0.1.0 tag yet (awaiting approval).
 - **M8 §12 docs gaps closed:** README.md quickstart + G4 golden-task demo; docs/hardware.md VRAM trade-offs per tier; docs/troubleshooting.md VRAM exhaustion section; docs/clients/cline.md and docs/clients/aider.md usable verified setup guides; mcp/desktop stub (M9 design only). Fixed doc PATH/command issues (`uv run` prefix, `uwu mode --mode`, `uwu gateway start|stop`, `<run_id>.{pdf,docx}`, Aider `openai/fast` + `--mcp`). `make check` 130 passed, `pytest -m integration` 30 passed.
+- **M9 — DONE (design only):** `docs/design/desktop-gui.md` expanded into a real design doc (desktop wrapper around MCP servers + gateway, security model, no host desktop access, Wayland-safe via Xvfb+VNC, local-first, no implementation). `mcp/desktop` stub (manifest, server, __init__, README) unchanged — tier T0, no tools, safe to list. `make check` 130 passed, `pytest -m integration` 30 passed.
 
 ## Done
 - M0 review changes committed + pushed (`0b1cdc3`): D4/D7/D8/D9/D10, SHA pinning,
